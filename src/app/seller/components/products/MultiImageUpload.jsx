@@ -353,11 +353,7 @@ export default function MultiImageUpload({
         <p className="text-[12px] font-inter text-black">
           {mode === 'video' ? 'Max 30 seconds – MP4 recommended – minimum 720p recommended' : 'Minimum resolution must be 800x800'}
         </p>
-        {!allowVideo ? (
-          <p className="text-[12px] text-black/50 mt-1">
-            Upgrade to a premium seller to upload video ad and more images
-          </p>
-        ) : (
+        {allowVideo && (
           <p className="text-[12px] text-black/50 mt-1">
             Adding a short product ad helps buyers understand your product better
           </p>

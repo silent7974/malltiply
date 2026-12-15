@@ -328,11 +328,6 @@ export default function ProductVariantEditor({
 
           <div className="px-3 py-3">
             <p className="text-[12px] text-black/60">SKU format: FIRST3(Product) - FIRST3(Var1) - FIRST3(Var2) - qty </p>
-            {sellerType !== 'premium_seller' && (
-              <p className="text-[12px] font-inter font-normal text-black/50 mt-[4px] leading-tight">
-                To add more variants upgrade to premium seller
-              </p>
-            )}
           </div>
         </div>
       </div>

@@ -1,0 +1,9 @@
+/* One entrance animation for the hero phone. Skipped when reduced motion is on. */
+@media (prefers-reduced-motion: no-preference) {
+  .phone { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+}
+
+@keyframes rise {
+  from { transform: translateY(32px); }
+  to { transform: translateY(0); }
+}

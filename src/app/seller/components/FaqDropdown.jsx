@@ -6,36 +6,38 @@ export default function FaqDropdown() {
 
   const faqData = [
     {
-      question: "How much does it cost to sell?",
-      answer:
-        "Selling on Malltiply is free for basic sellers. A commission is applied per completed order. Premium seller plans are optional and priced monthly.",
-    },
-    {
       question: "How do I get paid?",
       answer:
         "Payments are released to sellers after successful delivery is confirmed.",
     },
+    {
+      question: "Will I have my own shop?",
+      answer:
+        "Yes. Every seller's own Malltiply shop is coming soon.",
+    },
   ];
 
   return (
-    <div className="bg-white my-[24]">
+    <div className="bg-white">
       {faqData.map((item, index) => (
         <div
           key={index}
           className="px-[16px] border-b border-[#E0E0E0]"
         >
           {/* Question Row */}
-          <div
-            className="flex justify-between items-center py-[16px] cursor-pointer"
+          <button
+            type="button"
+            aria-expanded={openIndex === index}
+            className="flex w-full justify-between items-center gap-3 text-left py-[16px] cursor-pointer"
             onClick={() =>
               setOpenIndex(openIndex === index ? null : index)
             }
           >
-            <p className="text-[12px] font-[Montserrat] text-black">
+            <p className="text-[14px] text-black">
               {item.question}
             </p>
             <svg
-              className={`w-[12px] h-[12px] text-black/50 transition-transform duration-300 ${
+              className={`shrink-0 w-[12px] h-[12px] text-black/50 transition-transform duration-300 ${
                 openIndex === index ? 'rotate-180' : ''
               }`}
               fill="none"
@@ -45,11 +47,11 @@ export default function FaqDropdown() {
             >
               <path d="M19 9l-7 7-7-7" />
             </svg>
-          </div>
+          </button>
 
           {/* Answer */}
           {openIndex === index && (
-            <p className="text-[10px] font-[Montserrat] text-[#6D6D6D] pb-[16px]">
+            <p className="text-[13px] leading-relaxed text-[#5c6366] pb-[16px]">
               {item.answer}
             </p>
           )}
