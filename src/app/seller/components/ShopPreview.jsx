@@ -1,12 +1,9 @@
 import Image from 'next/image'
-import styles from '../page.module.css'
 
 // Placeholder: the Malltiply logo on an iPhone 18 Pro style frame.
 export default function ShopPreview() {
   return (
-    <div
-      className={`${styles.phone} relative mx-auto w-[200px] aspect-[9/19.3] rounded-[38px] border-[3px] border-[#8d9499] bg-[#101010] p-[5px]`}
-    >
+    <div className="relative mx-auto w-[200px] aspect-[9/19.3] rounded-[38px] border-[3px] border-[#8d9499] bg-[#101010] p-[5px]">
       {/* side buttons */}
       <span className="absolute -left-[5px] top-[84px] h-[34px] w-[2px] rounded-l bg-[#8d9499]" />
       <span className="absolute -left-[5px] top-[126px] h-[34px] w-[2px] rounded-l bg-[#8d9499]" />
