@@ -7,7 +7,6 @@ import FaqDropdown from '@/app/seller/components/FaqDropdown'
 import ShopPreview from '@/app/seller/components/ShopPreview'
 import SellerFooter from '@/app/seller/components/SellerFooter'
 
-// Kept as-is for this PR. Update to '/signup' when the route moves.
 const SIGNUP_ROUTE = '/seller/normal/signup'
 
 const heading = 'font-[family-name:var(--font-montserrat)]'
@@ -32,7 +31,6 @@ const VIEWPORT = { once: true, margin: '0px 0px -40px 0px' }
 export default function SellerIndexPage() {
   const reduce = useReducedMotion()
 
-  // Fade + rise for content in the banner (plays on load, staggered).
   const intro = (delay = 0) =>
     reduce
       ? {}
@@ -42,7 +40,6 @@ export default function SellerIndexPage() {
           transition: { duration: 0.45, ease: 'easeOut', delay },
         }
 
-  // Fade + rise for content below the fold (plays once on first scroll into view).
   const reveal = (delay = 0) =>
     reduce
       ? {}
@@ -53,7 +50,6 @@ export default function SellerIndexPage() {
           transition: { duration: 0.45, ease: 'easeOut', delay },
         }
 
-  // Pulse ring on the CTA buttons, same idea as OrderTracker's current-step dot.
   const pulse = reduce
     ? undefined
     : {
@@ -80,20 +76,26 @@ export default function SellerIndexPage() {
       </nav>
 
       <main>
-        <header className="relative overflow-hidden bg-[linear-gradient(180deg,#101010_55%,#005770_100%)] px-5 pt-8 text-center">
-          {/* Slow horizontal sheen over the blue half so the banner feels alive. */}
+        <header className="relative overflow-hidden bg-[linear-gradient(180deg,#101010_40%,#005770_85%)] px-5 pt-8 text-center">
+          {/* Subtle blue wave lapping along the black→blue transition. */}
           {!reduce && (
             <motion.div
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[45%]"
-              style={{
-                backgroundImage:
-                  'linear-gradient(90deg, rgba(0,127,163,0) 0%, rgba(0,127,163,0.35) 50%, rgba(0,127,163,0) 100%)',
-                backgroundSize: '200% 100%',
-              }}
-              animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
-              transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
-            />
+              className="pointer-events-none absolute bottom-0 left-0 top-[50%] w-[200%]"
+              animate={{ x: ['0%', '-50%'] }}
+              transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
+            >
+              <svg
+                viewBox="0 0 1440 120"
+                preserveAspectRatio="none"
+                className="h-full w-full"
+              >
+                <path
+                  d="M0,40 Q180,0 360,40 T720,40 T1080,40 T1440,40 L1440,120 L0,120 Z"
+                  fill="#005770"
+                />
+              </svg>
+            </motion.div>
           )}
 
           <div className="relative">
@@ -132,12 +134,8 @@ export default function SellerIndexPage() {
           </div>
         </header>
 
-        {/* "What sellers get" — centered */}
         <section className="px-5 py-10 text-center">
-          <motion.h2
-            {...reveal(0)}
-            className={`${heading} text-[20px] font-semibold`}
-          >
+          <motion.h2 {...reveal(0)} className={`${heading} text-[20px] font-semibold`}>
             What sellers get
           </motion.h2>
           <motion.p
@@ -155,21 +153,13 @@ export default function SellerIndexPage() {
           </motion.p>
         </section>
 
-        {/* "How selling works" — heading centered, steps stay left-aligned */}
         <section className="bg-white px-5 py-10">
-          <motion.h2
-            {...reveal(0)}
-            className={`${heading} text-center text-[20px] font-semibold`}
-          >
+          <motion.h2 {...reveal(0)} className={`${heading} text-center text-[20px] font-semibold`}>
             How selling works
           </motion.h2>
           <ol className="mt-6 space-y-6">
             {steps.map((step, i) => (
-              <motion.li
-                key={step.title}
-                {...reveal(i * 0.08)}
-                className="flex gap-4"
-              >
+              <motion.li key={step.title} {...reveal(i * 0.08)} className="flex gap-4">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#005770] text-[14px] font-semibold text-white">
                   {i + 1}
                 </span>
@@ -183,10 +173,7 @@ export default function SellerIndexPage() {
         </section>
 
         <section className="py-10">
-          <motion.h2
-            {...reveal(0)}
-            className={`${heading} px-5 text-[20px] font-semibold`}
-          >
+          <motion.h2 {...reveal(0)} className={`${heading} px-5 text-[20px] font-semibold`}>
             Common seller questions
           </motion.h2>
           <motion.div {...reveal(0.05)} className="mt-4">
@@ -195,10 +182,7 @@ export default function SellerIndexPage() {
         </section>
 
         <section className="bg-[#101010] px-5 py-10 text-center">
-          <motion.h2
-            {...reveal(0)}
-            className={`${heading} text-[20px] font-semibold text-white`}
-          >
+          <motion.h2 {...reveal(0)} className={`${heading} text-[20px] font-semibold text-white`}>
             Ready to join?
           </motion.h2>
           <motion.p {...reveal(0.05)} className="mt-2 text-[13px] text-[#d3dcde]">
