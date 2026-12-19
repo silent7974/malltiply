@@ -76,7 +76,7 @@ export default function SellerIndexPage() {
       </nav>
 
       <main>
-        <header className="relative overflow-hidden bg-[linear-gradient(180deg,#101010_55%,#005770_100%)] px-5 pt-8 text-center">
+        <header className="bg-[linear-gradient(180deg,#101010_55%,#005770_100%)] px-5 pt-8 text-center">
           {/* Subtle blue wave lapping along the black→blue transition. */}
           {!reduce && (
             <motion.div
