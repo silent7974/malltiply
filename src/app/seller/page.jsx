@@ -77,7 +77,18 @@ export default function SellerIndexPage() {
 
       <main>
         <header className="relative overflow-hidden bg-[linear-gradient(180deg,#101010_25%,#005770_95%)] px-5 pt-8 text-center">
-          
+          {!reduce && (
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(60% 45% at 50% 100%, rgba(0,127,163,0.55) 0%, rgba(0,127,163,0) 70%)',
+                }}
+                animate={{ opacity: [0.65, 1, 0.65] }}
+                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+              />
+          )}
           <div className="relative">
             <motion.h1
               {...intro(0)}
