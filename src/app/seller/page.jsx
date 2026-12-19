@@ -61,7 +61,7 @@ export default function SellerIndexPage() {
   const pulseTransition = { duration: 1.6, repeat: Infinity, ease: 'easeOut', delay: 0.6 }
 
   return (
-    <div className="min-h-screen bg-[#EEF4F5] text-[#101010]">
+    <div className="min-h-screen overflow-x-hidden bg-[#EEF4F5] text-[#101010]">
       <nav className="flex h-[64px] items-center justify-between bg-[#101010] px-4">
         <div className="flex items-center gap-2">
           <Image src="/malltiply-logo-seller.svg" alt="" width={32} height={31} priority />
@@ -76,28 +76,8 @@ export default function SellerIndexPage() {
       </nav>
 
       <main>
-        <header className="bg-[linear-gradient(180deg,#101010_55%,#005770_100%)] px-5 pt-8 text-center">
-          {/* Subtle blue wave lapping along the black→blue transition. */}
-          {!reduce && (
-            <motion.div
-              aria-hidden
-              className="pointer-events-none absolute bottom-0 left-0 top-[50%] w-[200%]"
-              animate={{ x: ['0%', '-50%'] }}
-              transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
-            >
-              <svg
-                viewBox="0 0 1440 120"
-                preserveAspectRatio="none"
-                className="h-full w-full"
-              >
-                <path
-                  d="M0,40 Q180,0 360,40 T720,40 T1080,40 T1440,40 L1440,120 L0,120 Z"
-                  fill="#005770"
-                />
-              </svg>
-            </motion.div>
-          )}
-
+        <header className="relative overflow-hidden bg-[linear-gradient(180deg,#101010_25%,#005770_95%)] px-5 pt-8 text-center">
+          
           <div className="relative">
             <motion.h1
               {...intro(0)}
