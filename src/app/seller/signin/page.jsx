@@ -154,12 +154,6 @@ export default function SellerSignInPage() {
             Sign up
           </button>
         </p>
-        <p>
-          Want a branded store?{' '}
-          <button onClick={() => router.push('/seller/premium/signup')} className="text-[#005770]">
-            Apply as premium seller
-          </button>
-        </p>
       </div>
     </div>
   );

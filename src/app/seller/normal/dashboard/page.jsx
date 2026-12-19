@@ -29,7 +29,7 @@ export default function FirstTimeDashboard() {
 
       {/* Honest limitation */}
       <p className="mt-4 text-[12px] font-inter text-black/50 text-center">
-        Store pages are available on the Premium plan.
+        Your Malltiply shop is coming soon.
       </p>
 
       {/* Action Cards */}
