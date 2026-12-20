@@ -4,6 +4,15 @@ import React, { useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import formatPrice from "@/lib/utils/formatPrice";
+import OrderTracker from "./OrderTracker";
+import PickupInfo from "./PickupInfo";
+import {
+  isPickupOrder,
+  needsPickupInfo,
+  trackerLabels,
+  badgeLabel,
+  PICKUP_STATUS_LINES,
+} from "@/lib/orders/orderLabels";
 
 const STATUS_STEPS = ["pending", "processing", "shipped", "delivered"];
 
@@ -16,22 +25,24 @@ const STATUS_STYLES = {
 };
 
 export default function OrderDetails({ order, onClose }) {
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => (document.body.style.overflow = "auto");
+  }, []);
+
   if (!order) return null;
 
+  const pickup = isPickupOrder(order);
   const currentIndex = STATUS_STEPS.indexOf(order.orderStatus);
 
-  const pickupStatusMap = {
+  const deliveryStatusMap = {
     pending: "We're preparing your order",
     processing: "Your order is being packed",
     shipped: "Your order is on the way",
     delivered: "Delivered successfully",
     returned: "Return in progress",
   };
-
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    return () => (document.body.style.overflow = "auto");
-  }, []);
+  const statusLine = (pickup ? PICKUP_STATUS_LINES : deliveryStatusMap)[order.orderStatus];
 
   const formatDate = (dateString) => {
     const d = new Date(dateString);
@@ -82,35 +93,13 @@ export default function OrderDetails({ order, onClose }) {
 
           {/* Scrollable body */}
           <div className="px-4 pb-6 max-h-[64vh] overflow-y-auto scrollbar-hide">
-            {/* Tracker */}
-            <div className="mt-[36px] flex items-center">
-              {STATUS_STEPS.map((step, i) => {
-                const filled =
-                  order.orderStatus !== "cancelled" && i <= currentIndex;
 
-                return (
-                  <React.Fragment key={step}>
-                    <div
-                      className="w-[32px] h-[32px] rounded-full"
-                      style={{
-                        backgroundColor: filled ? "#2A9CBC" : "#EEEEEE",
-                      }}
-                    />
-                    {i < STATUS_STEPS.length - 1 && (
-                      <div
-                        className="flex-1 h-[8px]"
-                        style={{
-                          backgroundColor:
-                            order.orderStatus !== "cancelled" &&
-                            i < currentIndex
-                              ? "#2A9CBC"
-                              : "#EEEEEE",
-                        }}
-                      />
-                    )}
-                  </React.Fragment>
-                );
-              })}
+            {/* Tracker */}
+            <div className="mt-[36px]">
+              <OrderTracker
+                labels={trackerLabels(order)}
+                currentIndex={currentIndex}
+              />
             </div>
 
             {/* Meta */}
@@ -135,7 +124,7 @@ export default function OrderDetails({ order, onClose }) {
                     color: STATUS_STYLES[order.orderStatus].text,
                   }}
                 >
-                  {STATUS_STYLES[order.orderStatus].label}
+                  {badgeLabel(order, STATUS_STYLES[order.orderStatus].label)}
                 </span>
               </div>
 
@@ -188,21 +177,26 @@ export default function OrderDetails({ order, onClose }) {
               </div>
             </div>
 
-            {/* Delivery */}
+            {/* Delivery or pickup */}
             <div className="mt-[20px] space-y-[8px]">
-              <div className="flex items-center gap-[4px]">
-                <p className="font-inter font-medium text-[16px] text-black">
-                  Delivery method:
-                </p>
-                <p className="font-inter text-[16px] text-black/50">Bolt</p>
-              </div>
+              {pickup ? (
+                // Gate details only until the order is collected
+                needsPickupInfo(order) && <PickupInfo order={order} />
+              ) : (
+                <div className="flex items-center gap-[4px]">
+                  <p className="font-inter font-medium text-[16px] text-black">
+                    Delivery method:
+                  </p>
+                  <p className="font-inter text-[16px] text-black/50">Bolt</p>
+                </div>
+              )}
 
               <div className="flex items-center gap-[4px]">
                 <p className="font-inter font-medium text-[16px] text-black">
                   Pickup status:
                 </p>
                 <p className="font-inter text-[14px] text-black">
-                  {pickupStatusMap[order.orderStatus]}
+                  {statusLine}
                 </p>
               </div>
             </div>

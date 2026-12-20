@@ -90,10 +90,11 @@ export async function validateOrderItems(items = []) {
   // How much of this order is Malltiply Originals? The seller account that owns
   // those products has isOriginals: true. Any doubt means "not Originals".
   let originalsTotal = 0;
+  let pickupAvailable = false;
   const sellerIds = [...new Set(itemSellerIds.filter(Boolean))];
   if (sellerIds.length > 0) {
     const sellers = await Seller.find({ _id: { $in: sellerIds } })
-      .select("isOriginals")
+      .select("isOriginals pickupEnabled")
       .lean();
     const originalsIds = new Set(
       sellers.filter((s) => s.isOriginals === true).map((s) => String(s._id))
@@ -103,7 +104,13 @@ export async function validateOrderItems(items = []) {
         originalsIds.has(itemSellerIds[i]) ? sum + item.quantity * item.price : sum,
       0
     );
+
+    // Pickup only works when every item's seller keeps stock at the pickup point
+    pickupAvailable =
+      itemSellerIds.every(Boolean) &&
+      sellers.length === sellerIds.length &&
+      sellers.every((s) => s.pickupEnabled === true);
   }
 
-  return { normalizedItems, itemsTotal, discountTotal, originalsTotal };
+  return { normalizedItems, itemsTotal, discountTotal, originalsTotal, pickupAvailable };
 }

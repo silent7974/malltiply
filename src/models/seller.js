@@ -42,6 +42,9 @@ const SellerSchema = new mongoose.Schema(
     // true only for Malltiply's own products (set by hand in the database)
     isOriginals: { type: Boolean, default: false },
 
+    // true only for sellers who keep stock at the pickup point (set by hand in the database)
+    pickupEnabled: { type: Boolean, default: false },
+
     // premium-only references
     storeSlug: String,
     brandName: String,

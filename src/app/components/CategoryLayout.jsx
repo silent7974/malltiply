@@ -7,9 +7,9 @@ import productCategoryMap from "@/lib/data/productCategoryMap"
 import ProductGrid from "./ui/ProductGrid"
 import Image from "next/image"
 import { ChevronRight, PackageX } from "lucide-react"
-import Spinner from "./Spinner"
 import { logEvent } from "@/lib/analytics"
 import { motion, AnimatePresence } from "framer-motion"
+import ProductGridSkeleton from "./ProductGridSkeleton"
 
 export default function CategoryLayout({ category }) {
   const mappedCategory = headerCategoryMap[category]
@@ -74,7 +74,7 @@ export default function CategoryLayout({ category }) {
           {subCategories.map((sub) => {
             const isActive = activeSubCategory === sub
 
-            // ✅ Fixed: Only pull products that belong to the current category
+            // Fixed: Only pull products that belong to the current category
             const firstProduct =
               sub === "All"
                 ? products.find((p) => p.category === mappedCategory)
@@ -203,7 +203,7 @@ export default function CategoryLayout({ category }) {
       
       {/* Products Grid */}
       {isLoading ? (
-        <Spinner />
+        <ProductGridSkeleton />
       ) : isError ? (
         <p className="col-span-2 text-center text-red-500 p-4">Failed to load products.</p>
       ) : sortedFilteredProducts.length === 0 ? (

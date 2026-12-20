@@ -1,0 +1,77 @@
+"use client";
+import { useEffect, useState } from "react";
+
+function getProductId(item) {
+  const id = typeof item.productId === "object" ? item.productId?._id : item.productId;
+  return String(id);
+}
+
+// Asks the server what an order would cost. The server's answer is the only one
+// that counts. Used by the cart page (progress bar, pickup choice) and by checkout.
+export default function useDeliveryQuote({ items, area, method = "delivery" }) {
+  const [quote, setQuote] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  const key = JSON.stringify([
+    items.map((i) => [getProductId(i), i.color ?? null, i.size ?? null, i.quantity]),
+    area ?? null,
+    method,
+  ]);
+
+  useEffect(() => {
+    if (items.length === 0) {
+      setQuote(null);
+      setError("");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+
+    (async () => {
+      try {
+        const res = await fetch("/api/delivery/quote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            area,
+            method,
+            items: items.map((i) => ({
+              productId: getProductId(i),
+              color: i.color,
+              size: i.size,
+              quantity: i.quantity,
+              sku: i.sku,
+              price: i.price,
+              image: i.image,
+            })),
+          }),
+          signal: controller.signal,
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok) {
+          throw new Error(body?.error || "We could not work out your delivery fee. Please try again.");
+        }
+        setQuote(body);
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        setQuote(null);
+        setError(
+          err instanceof TypeError
+            ? "We could not reach the server. Please check your internet connection and try again."
+            : err.message
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+
+    return () => controller.abort();
+  }, [key, attempt]);
+
+  return { quote, loading, error, retry: () => setAttempt((n) => n + 1) };
+}

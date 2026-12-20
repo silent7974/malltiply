@@ -3,7 +3,10 @@ import { useEffect, useState } from "react"
 import { ChevronLeft, ChevronDown, Clock } from "lucide-react"
 import Image from "next/image"
 import formatPrice from "@/lib/utils/formatPrice"
-import { FREE_DELIVERY_THRESHOLD } from "@/lib/utils/calculateDeliveryFee"
+import {
+  DELIVERY_DISCOUNT_THRESHOLD,
+  DELIVERY_DISCOUNT_CAP,
+} from "@/lib/utils/calculateDeliveryFee"
 import {
   validateDeliveryDetails,
   isValidEmail,
@@ -23,7 +26,9 @@ function loadSavedGuestInfo() {
   }
 }
 
-export default function GuestAddressForm({ onClose, onSaveSuccess }) {
+// pickup: the buyer is collecting, so we only need name, phone and email.
+// Any address they saved before is kept as it is.
+export default function GuestAddressForm({ onClose, onSaveSuccess, pickup = false }) {
   // Page scroll lock is handled by cart/page.jsx (one owner, no leaks
   // when one overlay replaces another).
 
@@ -67,7 +72,7 @@ export default function GuestAddressForm({ onClose, onSaveSuccess }) {
   const handleSave = () => {
     const result = validateDeliveryDetails(
       { fullName, phone, email, street, district },
-      { requireEmail: true }
+      { requireEmail: true, requireAddress: !pickup }
     )
 
     if (!result.ok) {
@@ -77,6 +82,7 @@ export default function GuestAddressForm({ onClose, onSaveSuccess }) {
     }
 
     const c = result.cleaned
+    // For pickup, street and district are whatever was saved before (maybe empty)
     const guestInfo = {
       fullName: c.fullName,
       phone: c.phone,
@@ -98,13 +104,15 @@ export default function GuestAddressForm({ onClose, onSaveSuccess }) {
     { key: "phone", label: "Phone number", value: phone, set: setPhone, placeholder: "e.g. 0801 234 5678", type: "tel", inputMode: "tel", autoComplete: "tel" },
     { key: "email", label: "Email", value: email, set: setEmail, placeholder: "name@gmail.com", type: "email", inputMode: "email", autoComplete: "email", hint: "Your payment receipt is sent here" },
     { key: "street", label: "Street address", value: street, set: setStreet, placeholder: "Enter street address", type: "text", autoComplete: "street-address" },
-  ]
+  ].filter((f) => !(pickup && f.key === "street"))
 
   return (
     <div className="fixed inset-0 bg-white z-50 px-[16px] py-[40px] overflow-y-auto">
       <div className="flex items-center justify-between mb-[12px]">
         <ChevronLeft size={20} className="text-black/70 cursor-pointer" onClick={onClose} />
-        <p className="text-[20px] font-inter font-medium text-black">Delivery details</p>
+        <p className="text-[20px] font-inter font-medium text-black">
+          {pickup ? "Your details" : "Delivery details"}
+        </p>
         <div className="w-[20px]" />
       </div>
 
@@ -113,17 +121,22 @@ export default function GuestAddressForm({ onClose, onSaveSuccess }) {
         <p className="text-[12px] font-inter font-normal text-[#005770]">All data will be encrypted</p>
       </div>
 
-      <div className="flex items-center justify-between border border-black/20 rounded-[2px] p-2 mb-[20px]">
-        <div className="flex items-center gap-1 text-[#005770]">
-          <Clock size={16} />
-          <span className="text-[10px] font-inter font-medium">Free delivery on Malltiply Originals</span>
+      {/* The discount is for delivery, so pickup buyers do not need to see it */}
+      {!pickup && (
+        <div className="flex items-center justify-between border border-black/20 rounded-[2px] p-2 mb-[20px]">
+          <div className="flex items-center gap-1 text-[#005770]">
+            <Clock size={16} />
+            <span className="text-[10px] font-inter font-medium">
+              ₦{formatPrice(DELIVERY_DISCOUNT_CAP)} off delivery on Malltiply Originals
+            </span>
+          </div>
+          <p className="text-[10px] font-inter font-medium text-black/50">
+            over ₦{formatPrice(DELIVERY_DISCOUNT_THRESHOLD)}
+          </p>
         </div>
-        <p className="text-[10px] font-inter font-medium text-black/50">
-          over ₦{formatPrice(FREE_DELIVERY_THRESHOLD)}
-        </p>
-      </div>
+      )}
 
-      <div className="flex flex-col gap-[16px]">
+      <div className={`flex flex-col gap-[16px] ${pickup ? "mt-[8px]" : ""}`}>
         {fields.map(({ key, label, value, set, placeholder, type, inputMode, autoComplete, hint }) => (
           <div key={key}>
             <label className="text-[12px] font-inter font-medium text-black">{label}</label>
@@ -146,23 +159,27 @@ export default function GuestAddressForm({ onClose, onSaveSuccess }) {
           </div>
         ))}
 
-        <div>
-          <label className="text-[12px] font-inter font-medium text-black">City</label>
-          <input value="Abuja" disabled
-            className="w-full h-[32px] bg-[#EEEEEE] rounded-[4px] px-[16px] mt-[4px] text-[16px] font-inter text-black/70" />
-        </div>
+        {!pickup && (
+          <>
+            <div>
+              <label className="text-[12px] font-inter font-medium text-black">City</label>
+              <input value="Abuja" disabled
+                className="w-full h-[32px] bg-[#EEEEEE] rounded-[4px] px-[16px] mt-[4px] text-[16px] font-inter text-black/70" />
+            </div>
 
-        <div>
-          <label className="text-[12px] font-inter font-medium text-black">Your area</label>
-          <div onClick={() => setOpenDistrictModal(true)}
-            className={`w-full h-[32px] border rounded-[4px] px-[16px] mt-[4px] flex justify-between items-center cursor-pointer ${errors.district ? "border-red-400" : "border-black/30"}`}>
-            <span className={`text-[12px] font-inter ${district ? "text-black" : "text-black/50"}`}>
-              {district || "Select your area"}
-            </span>
-            <ChevronDown size={16} className="text-black/50" />
-          </div>
-          <FieldError message={errors.district} />
-        </div>
+            <div>
+              <label className="text-[12px] font-inter font-medium text-black">Your area</label>
+              <div onClick={() => setOpenDistrictModal(true)}
+                className={`w-full h-[32px] border rounded-[4px] px-[16px] mt-[4px] flex justify-between items-center cursor-pointer ${errors.district ? "border-red-400" : "border-black/30"}`}>
+                <span className={`text-[12px] font-inter ${district ? "text-black" : "text-black/50"}`}>
+                  {district || "Select your area"}
+                </span>
+                <ChevronDown size={16} className="text-black/50" />
+              </div>
+              <FieldError message={errors.district} />
+            </div>
+          </>
+        )}
       </div>
 
       {formError && (
@@ -174,12 +191,14 @@ export default function GuestAddressForm({ onClose, onSaveSuccess }) {
         Continue to checkout
       </button>
 
-      <AreaPickerSheet
-        open={openDistrictModal}
-        selected={district}
-        onSelect={(label) => { setDistrict(label); clearError("district") }}
-        onClose={() => setOpenDistrictModal(false)}
-      />
+      {!pickup && (
+        <AreaPickerSheet
+          open={openDistrictModal}
+          selected={district}
+          onSelect={(label) => { setDistrict(label); clearError("district") }}
+          onClose={() => setOpenDistrictModal(false)}
+        />
+      )}
     </div>
   )
 }

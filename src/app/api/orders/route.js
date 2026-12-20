@@ -4,9 +4,11 @@ import Order from "@/models/order";
 import Product from "@/models/product";
 import { cookies } from "next/headers";
 import jwt from "jsonwebtoken";
-import { validateOrderItems } from "@/lib/orders/validateOrderItems";
+import { validateOrderItems, OrderValidationError } from "@/lib/orders/validateOrderItems";
 import { computeDelivery } from "@/lib/utils/calculateDeliveryFee";
+import { PICKUP_POINT } from "@/lib/data/pickupPoint";
 
+// Unchanged from before (seller view). Still open: S2 in OPEN_ITEMS.
 export async function GET() {
   try {
     await dbConnect();
@@ -20,11 +22,11 @@ export async function GET() {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // 🔹 Find seller products
+    // Find seller products
     const products = await Product.find({ sellerId: decoded.id }).select("_id");
     const productIds = products.map(p => p._id);
 
-    // 🔹 Find orders containing seller products
+    // Find orders containing seller products
     const orders = await Order.find({
       "items.productId": { $in: productIds },
     }).sort({ createdAt: -1 });
@@ -54,42 +56,46 @@ export async function POST(req) {
     const decoded = jwt.verify(tokenValue, process.env.JWT_SECRET);
 
     const data = await req.json();
-    const {
-      items,
-      shippingMethod,
-      shippingAddress,
-      pickupAddress,
-      paymentMethod,
-      paymentStatus,
-      shippingFee,
-    } = data;
+    const { items, shippingAddress } = data;
+    const isPickup = data.shippingMethod === "pickup";
 
-    // 1️⃣ Create the order (ONLY — no stock updates here)
     const validated = await validateOrderItems(items);
+
+    if (isPickup && !validated.pickupAvailable) {
+      throw new OrderValidationError(
+        "Pickup is only for items we keep ourselves. Please choose delivery for this cart."
+      );
+    }
+
+    // The server decides the delivery fee. Whatever the browser sent is ignored.
     const delivery = computeDelivery({
       originalsTotal: validated.originalsTotal,
       area: shippingAddress?.district,
+      method: isPickup ? "pickup" : "delivery",
     });
-    const safeShippingFee = delivery.fee;
 
     const order = await Order.create({
       userId: decoded.id,
       items: validated.normalizedItems,
-      shippingMethod,
+      shippingMethod: isPickup ? "pickup" : "standard",
       shippingAddress,
-      pickupAddress,
-      paymentMethod,
-      paymentStatus,
+      // The public pickup point only: estate and area. No street, no phone.
+      ...(isPickup && {
+        pickupAddress: { name: PICKUP_POINT.name, district: PICKUP_POINT.area, city: PICKUP_POINT.city },
+      }),
+      // ALWAYS pending here. Only the payment routes (verify and webhook) may mark
+      // an order paid. This used to be taken from the browser.
+      paymentStatus: "pending",
       itemsTotal: validated.itemsTotal,
       discountTotal: validated.discountTotal,
-      shippingFee: safeShippingFee,
-      totalAmount: validated.itemsTotal + safeShippingFee,
+      shippingFee: delivery.fee,
+      deliveryFullFee: delivery.fullFee,
+      deliveryCovered: delivery.covered,
+      totalAmount: validated.itemsTotal + delivery.fee,
     });
 
-    // 2️⃣ Return success
     return NextResponse.json({ success: true, order }, { status: 201 });
-    
-    } catch (error) {
+  } catch (error) {
     if (error?.name === "OrderValidationError") {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

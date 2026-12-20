@@ -5,8 +5,10 @@
 // into the price the buyer pays.
 //
 // Quotes taken from: Jiwa 900106, 202 Estate, Brains & Hammers City, Life Camp
-// Quoted on: 14 Nov 2026, between 6pm and 7pm (evening rush = the high end,
-// so the card below is the safe version).
+// Quoted on: 14 Nov 2026 (6pm to 7pm), then re-checked at midday on 5 and 6 Dec 2026.
+// Midday was not consistently cheaper: of 10 places quoted twice, 5 did not move,
+// 2 went up (+100, +300) and 3 went down (-400 to -600). So the card keeps using
+// the HIGHEST quote seen for each place.
 //
 // How to update: open the Bolt app, check the price to a place, then change
 // `fee` (or add another quote to that place). If a quote looks like a
@@ -22,7 +24,7 @@ export const DELIVERY_GROUPS = [
   "Garki, Maitama & Asokoro",
   "Kubwa & Dakwa",
   "Apo, Lugbe & the South",
-  "Karu, Nyanya & Zuba",
+  "Karu, Nyanya, Zuba & Mpape",
 ];
 
 // district = the OLD district name, so buyers who saved an address before
@@ -31,12 +33,16 @@ export const DELIVERY_AREA_DATA = [
   // ---------- Close to Life Camp ----------
   { id: "life-camp", label: "Life Camp", group: "Close to Life Camp", district: "Life Camp",
     keywords: ["junction"],
-    quotes: [{ place: "Life Camp junction", km: 6.3, fee: 2400 }] },
+    quotes: [
+      { place: "Life Camp junction", km: 6.3, fee: 2400 },
+      { place: "Life Camp junction (midday, 5 Dec)", km: 6.3, fee: 2400 },
+    ] },
   { id: "karsana", label: "Karsana (Gwarinpa)", group: "Close to Life Camp", district: "Gwarinpa",
     keywords: ["aso garden"],
     quotes: [
       { place: "Karsana", km: 4.8, fee: 2400 },
       { place: "Aso Garden Estate, Karsana", km: 6.3, fee: 2400 },
+      { place: "Karsana (midday, 5 Dec)", km: 4.8, fee: 2400 },
     ] },
   { id: "gwarinpa-avenues", label: "Gwarinpa Avenues (1st to 3rd)", group: "Close to Life Camp", district: "Gwarinpa",
     keywords: ["first avenue", "second avenue", "third avenue", "h-medix", "1st", "2nd", "3rd"],
@@ -65,10 +71,16 @@ export const DELIVERY_AREA_DATA = [
   // ---------- Jahi, Mabushi & Utako ----------
   { id: "utako", label: "Utako (Motor Park)", group: "Jahi, Mabushi & Utako", district: "Utako",
     keywords: ["motor park"],
-    quotes: [{ place: "Utako motor park", km: 9.5, fee: 2900 }] },
+    quotes: [
+      { place: "Utako motor park", km: 9.5, fee: 2900 },
+      { place: "Utako motor park (midday, 5 Dec)", km: 9.5, fee: 3200 },
+    ] },
   { id: "jahi-next", label: "Jahi (Next Cash & Carry)", group: "Jahi, Mabushi & Utako", district: "Jahi",
     keywords: ["next supermarket", "cash and carry"],
-    quotes: [{ place: "Next Cash & Carry, Jahi", km: 9.9, fee: 3100 }] },
+    quotes: [
+      { place: "Next Cash & Carry, Jahi", km: 9.9, fee: 3100 },
+      { place: "Next Cash & Carry, Jahi (midday, 5 Dec)", km: 9.9, fee: 3200 },
+    ] },
   { id: "jahi-junction", label: "Jahi Junction", group: "Jahi, Mabushi & Utako", district: "Jahi",
     keywords: [],
     quotes: [{ place: "Jahi junction", km: 12.5, fee: 4100 }] },
@@ -85,7 +97,10 @@ export const DELIVERY_AREA_DATA = [
     quotes: [{ place: "Banex", km: 13.4, fee: 3200 }] },
   { id: "glo-wuse2", label: "Glo (Wuse 2)", group: "Wuse & Wuye", district: "Wuse",
     keywords: ["glo office"],
-    quotes: [{ place: "Glo, Wuse 2", km: 13.6, fee: 3700 }] },
+    quotes: [
+      { place: "Glo, Wuse 2", km: 13.6, fee: 3700 },
+      { place: "Glo, Wuse 2 (midday, 5 Dec)", km: 13.6, fee: 3700 },
+    ] },
   { id: "wuse-zone4", label: "Wuse Zone 4 (Abacha)", group: "Wuse & Wuye", district: "Wuse",
     keywords: ["abacha", "zone 4", "state"],
     quotes: [{ place: "Abacha State, Zone 4", km: 14.9, fee: 3900 }] },
@@ -96,11 +111,13 @@ export const DELIVERY_AREA_DATA = [
     keywords: [],
     quotes: [{ place: "Arab junction", km: 11.0, fee: 3200 }] },
   { id: "wuye", label: "Wuye (Ultra Modern Market)", group: "Wuse & Wuye", district: "Wuse",
-    keywords: ["ivy apartments", "zavati", "ultra modern market"],
+    keywords: ["ultra modern market"],
+    quotes: [{ place: "Wuye Ultra Modern Market", km: 11.0, fee: 3200 }] },
+  { id: "wuye-ivy", label: "Wuye (Ivy Apartments, Zavati)", group: "Wuse & Wuye", district: "Wuse",
+    keywords: ["ivy apartments", "zavati"],
     quotes: [
-      { place: "Wuye Ultra Modern Market", km: 11.0, fee: 3200 },
-      { place: "Ivy Apartments by Zavati", km: 10.0, fee: 4300,
-        ignore: "Looks like a 7pm one-off (same distance as the market but +1,100). Re-check at midday. If it is real, the Wuye price must go up." },
+      { place: "Ivy Apartments by Zavati (7pm, 14 Nov)", km: 10.0, fee: 4300 },
+      { place: "Ivy Apartments by Zavati (midday, 6 Dec)", km: 10.0, fee: 3700 },
     ] },
 
   // ---------- Garki, Maitama & Asokoro ----------
@@ -114,7 +131,10 @@ export const DELIVERY_AREA_DATA = [
     ] },
   { id: "garki-area11", label: "Garki Area 11", group: "Garki, Maitama & Asokoro", district: "Garki",
     keywords: ["area 11"],
-    quotes: [{ place: "Garki Area 11", km: 17.4, fee: 4800 }] },
+    quotes: [
+      { place: "Garki Area 11", km: 17.4, fee: 4800 },
+      { place: "NNPC Quarters / Central Mosque, Area 11 (midday, 5 Dec)", km: 17.4, fee: 4300 },
+    ] },
   { id: "garki-market", label: "Garki International Market", group: "Garki, Maitama & Asokoro", district: "Garki",
     keywords: ["garki market", "international market"],
     quotes: [{ place: "Garki International Market", km: 17.0, fee: 5400 }] },
@@ -134,13 +154,22 @@ export const DELIVERY_AREA_DATA = [
   // ---------- Kubwa & Dakwa ----------
   { id: "kubwa-hospital", label: "Kubwa (General Hospital)", group: "Kubwa & Dakwa", district: "Kubwa",
     keywords: ["kubwa town"],
-    quotes: [{ place: "Kubwa General Hospital", km: 8.8, fee: 3000 }] },
+    quotes: [
+      { place: "Kubwa General Hospital", km: 8.8, fee: 3000 },
+      { place: "Kubwa General Hospital (midday, 6 Dec)", km: 8.7, fee: 3000 },
+    ] },
   { id: "kubwa-nysc", label: "Kubwa (NYSC Camp)", group: "Kubwa & Dakwa", district: "Kubwa",
     keywords: ["nysc"],
-    quotes: [{ place: "Kubwa NYSC camp", km: 8.4, fee: 5200 }] },
+    quotes: [
+      { place: "Kubwa NYSC camp", km: 8.4, fee: 5200 },
+      { place: "Kubwa NYSC camp (midday, 6 Dec)", km: 8.4, fee: 5200 },
+    ] },
   { id: "kubwa-train", label: "Kubwa (Train Station)", group: "Kubwa & Dakwa", district: "Kubwa",
     keywords: ["railway"],
-    quotes: [{ place: "Kubwa train station", km: 9.8, fee: 5600 }] },
+    quotes: [
+      { place: "Kubwa train station", km: 9.8, fee: 5600 },
+      { place: "Kubwa train station (midday, 6 Dec)", km: 9.8, fee: 5200 },
+    ] },
   { id: "dakwa", label: "Dakwa", group: "Kubwa & Dakwa", district: "Dakwa",
     keywords: ["primary health center", "phc"],
     quotes: [{ place: "Dakwa primary health center", km: 9.4, fee: 4800 }] },
@@ -177,14 +206,27 @@ export const DELIVERY_AREA_DATA = [
     keywords: ["winners", "living faith"],
     quotes: [{ place: "Durumi, Living Faith Church", km: 15.3, fee: 5400 }] },
 
-  // ---------- Karu, Nyanya & Zuba ----------
-  { id: "karu", label: "Karu", group: "Karu, Nyanya & Zuba", district: "Karu",
+  // ---------- Karu, Nyanya, Zuba & Mpape ----------
+  { id: "karu", label: "Karu", group: "Karu, Nyanya, Zuba & Mpape", district: "Karu",
     keywords: [],
     quotes: [{ place: "Karu", km: 25.4, fee: 6500 }] },
-  { id: "nyanya", label: "Nyanya (Bus Station)", group: "Karu, Nyanya & Zuba", district: "Nyanya",
+  { id: "nyanya", label: "Nyanya (Bus Station)", group: "Karu, Nyanya, Zuba & Mpape", district: "Nyanya",
     keywords: ["bus station", "motor park"],
     quotes: [{ place: "Nyanya bus station", km: 25.3, fee: 6600 }] },
-  { id: "zuba", label: "Zuba", group: "Karu, Nyanya & Zuba", district: "Zuba",
-    keywords: [],
-    quotes: [{ place: "Zuba (quoted earlier, time not noted. Likely lower than the 6pm price, re-check)", km: null, fee: 4900 }] },
-]
+  { id: "zuba-fha", label: "Zuba (FHA Estate)", group: "Karu, Nyanya, Zuba & Mpape", district: "Zuba",
+    keywords: ["fha"],
+    quotes: [{ place: "Zuba FHA Estate (midday, 6 Dec)", km: 15.3, fee: 5200 }] },
+  { id: "zuba-general", label: "Zuba (General / Town)", group: "Karu, Nyanya, Zuba & Mpape", district: "Zuba",
+    keywords: ["general", "town"],
+    quotes: [
+      { place: "Zuba General (midday, 6 Dec)", km: 14.6, fee: 4600 },
+      { place: "Zuba, earlier quote (spot and time not recorded)", km: null, fee: 4900,
+        ignore: "The spot inside Zuba and the time were not recorded, so it cannot be matched to a place." },
+    ] },
+  { id: "mpape-general", label: "Mpape (General Hospital)", group: "Karu, Nyanya, Zuba & Mpape", district: "Mpape",
+    keywords: ["general hospital"],
+    quotes: [{ place: "Mpape General Hospital (midday, 6 Dec)", km: 17.4, fee: 5200 }] },
+  { id: "mpape-police", label: "Mpape (New Police Road Station)", group: "Karu, Nyanya, Zuba & Mpape", district: "Mpape",
+    keywords: ["police", "new road"],
+    quotes: [{ place: "Mpape, New Police Road Station (midday, 6 Dec)", km: 13.7, fee: 5700 }] },
+];

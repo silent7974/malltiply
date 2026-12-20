@@ -4,6 +4,8 @@ import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import { Funnel, Check, ClockArrowUp } from "lucide-react";
 import formatPrice from "@/lib/utils/formatPrice";
+import PickupInfo from "./PickupInfo";
+import { badgeLabel, needsPickupInfo } from "@/lib/orders/orderLabels";
 
 const FILTERS = [
   { label: "All time", value: "all" },
@@ -119,7 +121,7 @@ export default function AllOrders({ orders = [], onSelectOrder  }) {
                   className="px-[10px] py-[4px] rounded-[24px] text-[10px] font-inter font-medium"
                   style={{ backgroundColor: status.bg, color: status.text }}
                 >
-                  {status.label}
+                  {badgeLabel(order, status.label)}
                 </button>
               </div>
 
@@ -164,6 +166,9 @@ export default function AllOrders({ orders = [], onSelectOrder  }) {
                   </p>
                 </div>
               </div>
+
+              {/* Pickup orders: where to go and who to call, until collected */}
+              {needsPickupInfo(order) && <PickupInfo order={order} compact />}
             </div>
           );
         })}

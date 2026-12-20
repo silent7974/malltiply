@@ -1,52 +1,53 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useMemo } from "react"
+import React, { useState, useEffect } from "react"
 import { useGetProductBySlugQuery } from "@/redux/services/productApi"
-import { ChevronDown, Upload, Ruler, ChevronRight, X } from "lucide-react"
-import productCategoryMap from '@/lib/data/productCategoryMap'
-import FloatingCart from "@/app/components/FloatingCart"
+import { useMeQuery } from "@/redux/services/authApi"
+import { ChevronRight, X } from "lucide-react"
 import Link from "next/link"
 import { ShoppingCart } from "lucide-react"
 import { useSelector } from "react-redux"
 import AddToCartButton from "@/app/components/AddToCartButton";
-import Spinner from "@/app/components/Spinner";
+import ProductDetailsSkeleton from "@/app/components/ProductDetailsSkeleton";
+import ProductImageCarousel from "@/app/components/ProductImageCarousel";
+import AnimatedPrice from "@/app/components/AnimatedPrice";
+import BuyWithConfidence from "@/app/components/BuyWithConfidence";
+import AreaPickerSheet from "@/app/components/AreaPickerSheet";
+import CartBadge from "@/app/components/CartBadge";
+import useProductVariants from "@/lib/hooks/useProductVariants";
 import { useParams } from "next/navigation";
 import InfoModal from "@/app/components/InfoModal";
 import colorMap from "@/lib/data/colorMap";
+import { motion, useReducedMotion } from "framer-motion"
 
-const SWIPE_HINT_KEY = "malltiply_swipe_hint_seen"
+// The area a buyer picked on a product page, only used to show a delivery price early.
+// Checkout still asks for the real address and the server decides the real fee.
+const AREA_KEY = "malltiply_area"
 
 export default function ProductDetailsPage() {
   const params = useParams();
   const slug = params.slug;
   const { data: product, isLoading, isError } = useGetProductBySlugQuery(slug);
+  const reduce = useReducedMotion();
 
   // STATE
+  // Colour, size, quantity, price and stock all come from one hook (shared with the cart sheet)
+  const v = useProductVariants(product);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [selectedColor, setSelectedColor] = useState(null);
-  const [selectedSize, setSelectedSize] = useState(null);
-  const [selectedQuantity, setSelectedQuantity] = useState(1);
   const [modal, setModal] = useState(null);
 
-  // ← NEW: live drag tracking so the image follows the finger instead of
-  // only jumping at touchend. isDragging toggles the CSS transition off
-  // while the finger is down, and back on for the snap animation.
-  const [dragOffset, setDragOffset] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const touchStartXRef = useRef(0);
-
-  // ← NEW: full-screen image viewer with blurred background
+  // Full-screen image viewer with blurred background
   const [isViewerOpen, setIsViewerOpen] = useState(false);
 
-  // ← NEW: one-time "this is swipeable" nudge on first visit to any product
-  const [hintOffset, setHintOffset] = useState(0);
+  // Early delivery price: which area, and the picker sheet
+  const { data: me } = useMeQuery();
+  const user = me?.user;
+  const [chosenArea, setChosenArea] = useState(null);
+  const [savedGuestArea, setSavedGuestArea] = useState(null);
+  const [areaOpen, setAreaOpen] = useState(false);
 
   const totalQuantity = useSelector(state => state.cart.totalQuantity)
 
-  const carouselRef = useRef(null);
-  const viewerCarouselRef = useRef(null);
-
-  const navbarRef = useRef(null)
   const [showStickyHeader, setShowStickyHeader] = useState(false)
 
   useEffect(() => {
@@ -64,175 +65,69 @@ export default function ProductDetailsPage() {
     return () => observer.disconnect()
   }, [])
 
+  // Read the area from this phone (never needed to render, so only after load)
   useEffect(() => {
-    if (isViewerOpen) {
-      document.body.style.overflow = "hidden";
-      document.documentElement.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-      document.documentElement.style.overflow = "";
+    try {
+      setChosenArea(localStorage.getItem(AREA_KEY) || null)
+      const guest = JSON.parse(localStorage.getItem("guestInfo") || "null")
+      setSavedGuestArea(guest?.address?.district || null)
+    } catch {
+      // private mode: no saved area, the buyer can still choose one
     }
+  }, [])
+
+  const buyerArea = chosenArea || user?.address?.district || savedGuestArea || null
+
+  const handleAreaSelect = (label) => {
+    setChosenArea(label)
+    try { localStorage.setItem(AREA_KEY, label) } catch {}
+  }
+
+  // Scroll lock: the page owns it, for both overlays
+  useEffect(() => {
+    const lock = isViewerOpen || areaOpen
+    document.body.style.overflow = lock ? "hidden" : "";
+    document.documentElement.style.overflow = lock ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
     };
-  }, [isViewerOpen]);
+  }, [isViewerOpen, areaOpen]);
 
-  // MEMOIZED VALUES
-  const mergedVariants = useMemo(() => {
-    const rawVariants = product?.variants
-    const baseVariants = (
-      Array.isArray(rawVariants) ? rawVariants :
-      rawVariants && typeof rawVariants === 'object' ? [rawVariants] :
-      []
-    ).map(v => ({
-      ...v,
-      price: v.price ?? product?.price,
-      sku: v.sku ?? product?.sku,
-      quantity: v.quantity ?? product?.quantity,
-      isBase: true,
-    }))
-    const extraVariants = Array.isArray(product?.variantColumns) ? product.variantColumns : []
-    return [...baseVariants, ...extraVariants];
-  }, [product]);
-
-  const variantType = useMemo(() => {
-    if (!product?.category) return null;
-    const categoryConfig = productCategoryMap[product.category];
-    if (!categoryConfig?.variants) return null;
-
-    if (categoryConfig.variants.sizes) return "size";
-    if (categoryConfig.variants.measurement) return "measurement";
-    if (categoryConfig.variants.memory || categoryConfig.variants.ram) return "tech-spec";
-    return null;
-  }, [product]);
-
-  const allColors = useMemo(
-    () => [...new Set(mergedVariants.map(v => v.color).filter(Boolean))],
-    [mergedVariants]
-  );
-
-  const colorVariants = useMemo(
-    () => mergedVariants.filter(v =>
-      selectedColor ? v.color?.toLowerCase() === selectedColor?.toLowerCase() : true
-    ),
-    [mergedVariants, selectedColor]
-  );
-
-  const activeVariant = useMemo(() => {
-    if (!selectedColor) return null;
-    return mergedVariants.find(v =>
-      v.color?.toLowerCase() === selectedColor?.toLowerCase() &&
-      ((variantType === "size" && v.size === selectedSize) ||
-      (variantType === "measurement" && v.measurement === selectedSize) ||
-      (variantType === "tech-spec" && (v.memory === selectedSize || v.ram === selectedSize)) ||
-      (!variantType && !selectedSize))
-    );
-  }, [mergedVariants, selectedColor, selectedSize, variantType]);
-
-  const displayQuantity = activeVariant?.quantity ?? product?.quantity ?? 1;
-  const displaySku = activeVariant?.sku ?? product?.sku ?? "N/A";
   const images = product?.images || [];
-
-  // EFFECTS
-  useEffect(() => {
-    if (mergedVariants[0]?.color) {
-      setSelectedColor(mergedVariants[0].color)
-    }
-  }, [mergedVariants])
-
-  useEffect(() => {
-    setSelectedSize(colorVariants[0]?.size ?? null);
-    setSelectedQuantity(1);
-  }, [colorVariants]);
-
-  // ← NEW: fire the one-time swipe hint once the product has loaded,
-  // only if there's more than one image and the user hasn't seen it before.
-  useEffect(() => {
-    if (!product) return;
-    if ((product.images?.length || 0) <= 1) return;
-    if (typeof window === "undefined") return;
-
-    const seen = localStorage.getItem(SWIPE_HINT_KEY);
-    if (seen) return;
-
-    const nudgeOut = setTimeout(() => setHintOffset(-28), 700);
-    const nudgeBack = setTimeout(() => setHintOffset(0), 1000);
-    const markSeen = setTimeout(() => {
-      localStorage.setItem(SWIPE_HINT_KEY, "1");
-    }, 1300);
-
-    return () => {
-      clearTimeout(nudgeOut);
-      clearTimeout(nudgeBack);
-      clearTimeout(markSeen);
-    };
-  }, [product]);
 
   // HANDLERS
   const handleQuantityChange = (type) => {
-    if (type === "plus" && selectedQuantity < displayQuantity) {
-      setSelectedQuantity(prev => prev + 1);
-    } else if (type === "minus" && selectedQuantity > 1) {
-      setSelectedQuantity(prev => prev - 1);
+    if (type === "plus" && v.quantity < v.stock) {
+      v.setQuantity(v.quantity + 1);
+    } else if (type === "minus" && v.quantity > 1) {
+      v.setQuantity(v.quantity - 1);
     }
   };
 
   const handleColorSelect = (color) => {
-    setSelectedColor(color);
-    setSelectedQuantity(1);
-
-    const matchIdx = images.findIndex(
-      img => img.color?.toLowerCase() === color?.toLowerCase()
-    );
+    v.selectColor(color);
+    const matchIdx = v.imageIndexForColor(color);
     if (matchIdx !== -1) setCurrentIndex(matchIdx);
   };
 
-  const handleVariantSelect = (value) => {
-    setSelectedSize(value);
-    setSelectedQuantity(1);
-  };
-
-  // ← REPLACED: live drag tracking instead of measure-only-at-the-end.
-  // Works for both the inline carousel and the full-screen viewer since
-  // they share the same currentIndex/dragOffset state.
-  const handleTouchStart = (e) => {
-    touchStartXRef.current = e.touches[0].clientX;
-    setIsDragging(true);
-  };
-
-  const handleTouchMove = (e) => {
-    if (!isDragging) return;
-    const delta = e.touches[0].clientX - touchStartXRef.current;
-    setDragOffset(delta);
-  };
-
-  const handleTouchEnd = () => {
-    const ref = isViewerOpen ? viewerCarouselRef : carouselRef;
-    const width = ref.current?.offsetWidth || 1;
-    const threshold = width * 0.2; // swipe past 20% of the screen to change image
-
-    if (dragOffset < -threshold && currentIndex < images.length - 1) {
-      setCurrentIndex(prev => prev + 1);
-    } else if (dragOffset > threshold && currentIndex > 0) {
-      setCurrentIndex(prev => prev - 1);
-    }
-    setDragOffset(0);
-    setIsDragging(false);
-  };
-
-  if (isLoading) return <Spinner/>
+  if (isLoading) return <ProductDetailsSkeleton />
   if (isError || !product) return <p className="flex items-center justify-center mt-70">Product not found</p>;
 
   const formatPrice = (price) => new Intl.NumberFormat("en-NG").format(price || 0);
-  const isOutOfStock = displayQuantity === 0;
+  const isOutOfStock = v.isOutOfStock;
+  const almostGone = v.stock > 0 && v.stock <= 3;
 
-  // Combined horizontal offset: drag (while touching) or hint (one-time nudge)
-  const trackOffset = dragOffset + hintOffset;
-  const trackTransition = isDragging ? "" : "transition-transform duration-300 ease-out";
+  // Pickup is only promised when the product API says this seller keeps stock at the pickup point
+  const pickupAvailable = product?.sellerId?.pickupEnabled === true;
 
   return (
-    <div className="w-full">
+    <motion.div
+      className="w-full"
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25 }}
+    >
 
       {/* Sticky mini header */}
       <div
@@ -247,71 +142,21 @@ export default function ProductDetailsPage() {
           </p>
           <Link href="/cart" className="relative">
             <ShoppingCart size={24} className="text-black" />
-            {totalQuantity > 0 && (
-              <div
-                className="absolute flex items-center justify-center"
-                style={{
-                  top: "-4px", right: "-6px",
-                  width: "18px", height: "14px",
-                  borderRadius: "8px",
-                  backgroundColor: "#005770",
-                  color: "#ffffff",
-                  fontSize: "8px",
-                  fontFamily: "Inter",
-                  fontWeight: 600,
-                }}
-              >
-                {totalQuantity}
-              </div>
-            )}
+            <CartBadge count={totalQuantity} />
           </Link>
         </div>
       </div>
 
       {/* Image Carousel — tap to open full viewer */}
-      <div
+      <ProductImageCarousel
+        images={images}
+        index={currentIndex}
+        onIndexChange={setCurrentIndex}
+        onImageClick={() => setIsViewerOpen(true)}
+        hint
         className="relative py-4 overflow-hidden"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        ref={carouselRef}
-      >
-        <div
-          className={`flex ${trackTransition}`}
-          style={{ transform: `translateX(calc(-${currentIndex * 100}% + ${trackOffset}px))` }}
-        >
-          {images.length > 0 ? (
-            images.map((img, idx) => (
-              <img
-                key={idx}
-                src={img.url}
-                alt={`product-image-${idx}`}
-                onClick={() => setIsViewerOpen(true)}
-                className="w-full h-[416px] object-cover flex-shrink-0 bg-[#f8f9fa] cursor-pointer"
-              />
-            ))
-          ) : (
-            <img src="/placeholder.png" alt="placeholder"
-              className="w-full h-[416px] object-cover flex-shrink-0 bg-[#f8f9fa]" />
-          )}
-        </div>
-
-        {images.length > 1 && (
-          <div className="absolute bottom-6 left-0 right-0 flex justify-center items-center gap-[6px]">
-            {images.map((_, idx) => (
-              <div
-                key={idx}
-                className="rounded-full transition-all duration-300"
-                style={{
-                  width: currentIndex === idx ? "8px" : "6px",
-                  height: currentIndex === idx ? "8px" : "6px",
-                  backgroundColor: currentIndex === idx ? "#ffffff" : "rgba(0,0,0,0.5)",
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        dotsClassName="bottom-6"
+      />
 
       {/* Product Info */}
       <div className="px-4">
@@ -330,20 +175,21 @@ export default function ProductDetailsPage() {
 
         <div className="flex items-center justify-between mt-4">
           <div className="flex items-center gap-3">
-            <p className="text-[16px] font-inter font-semibold text-black">
-              ₦{formatPrice(activeVariant?.price ?? product.price)}
-            </p>
+            <AnimatedPrice
+              value={v.price}
+              className="text-[16px] font-inter font-semibold text-black"
+            />
           </div>
         </div>
 
-        {allColors.length > 0 && (
+        {v.colors.length > 0 && (
         <div className="mt-4">
           <h3 className="font-[Montserrat] font-semibold text-[16px] text-black mb-3">Color</h3>
           <div className="flex flex-wrap gap-4">
-            {allColors.map((color, idx) => {
-              const isSelected = selectedColor?.toLowerCase() === color.toLowerCase()
+            {v.colors.map((color) => {
+              const isSelected = v.color?.toLowerCase() === color.toLowerCase()
               return (
-                <div key={idx} className="flex flex-col items-center gap-2 cursor-pointer"
+                <div key={color} className="flex flex-col items-center gap-2 cursor-pointer"
                     onClick={() => handleColorSelect(color)}>
                   <div style={{
                     width: "28px", height: "28px", borderRadius: "50%",
@@ -364,32 +210,32 @@ export default function ProductDetailsPage() {
         </div>
       )}
 
-        {variantType && colorVariants.some(v => v[variantType]) && (
+        {/* Sizes: sold-out ones are crossed out and cannot be picked */}
+        {v.sizeOptions.length > 0 && (
           <div className="mt-4">
             <div className="flex justify-between items-center mb-3">
               <h3 className="font-[Montserrat] font-semibold text-[16px] text-black">
-                {variantType === "size" ? "Size" :
-                 variantType === "measurement" ? "Measurement" : "Spec"}
+                {v.sizeLabel}
               </h3>
             </div>
             <div className="flex flex-wrap gap-3">
-              {colorVariants.map((variant, idx) => {
-                const value = variantType === "size" ? variant.size :
-                              variantType === "measurement" ? variant.measurement :
-                              variant.memory ?? variant.ram;
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => handleVariantSelect(value)}
-                    className={`px-4 py-1 rounded-[24px] border text-[14px] font-inter font-medium
-                      ${selectedSize === value
-                        ? "border-black border-[1px]"
-                        : "border-black/50 border-[0.5px]"}`}
-                  >
-                    {value}
-                  </button>
-                );
-              })}
+              {v.sizeOptions.map(({ value, soldOut }) => (
+                <motion.button
+                  key={value}
+                  disabled={soldOut}
+                  title={soldOut ? "Sold out" : undefined}
+                  whileTap={soldOut ? undefined : { scale: 0.95 }}
+                  onClick={() => v.selectSize(value)}
+                  className={`px-4 py-1 rounded-[24px] border text-[14px] font-inter font-medium
+                    ${soldOut
+                      ? "border-black/15 border-[0.5px] text-black/30 line-through cursor-not-allowed"
+                      : v.size === value
+                      ? "border-black border-[1px]"
+                      : "border-black/50 border-[0.5px]"}`}
+                >
+                  {value}
+                </motion.button>
+              ))}
             </div>
           </div>
         )}
@@ -405,7 +251,7 @@ export default function ProductDetailsPage() {
                 <span className="text-[16px] font-medium text-black/50">-</span>
               </button>
               <div className="flex-1 h-full flex items-center justify-center">
-                <span className="text-[14px] font-medium text-black">{selectedQuantity}</span>
+                <span className="text-[14px] font-medium text-black">{v.quantity}</span>
               </div>
               <button
                 onClick={() => handleQuantityChange("plus")}
@@ -419,8 +265,19 @@ export default function ProductDetailsPage() {
             <span className="text-[12px] font-inter font-semibold text-red-500">
               Out of stock
             </span>
+          ) : almostGone ? (
+            // Real stock number: only shown when 3 or fewer are left
+            <motion.span
+              key={v.stock}
+              initial={reduce ? false : { scale: 1.12 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 400, damping: 16 }}
+              className="text-[12px] font-inter font-semibold text-[#B45309]"
+            >
+              Only {v.stock} left
+            </motion.span>
           ) : (
-            <p className="text-[12px] font-inter text-black/50">{displayQuantity} available</p>
+            <p className="text-[12px] font-inter text-black/50">{v.stock} available</p>
           )}
         </div>
       </div>
@@ -442,11 +299,6 @@ export default function ProductDetailsPage() {
           </button>
 
           <p className="mt-[22px] text-[14px] font-inter font-medium text-black">
-            Shipping fee:{" "}
-            <span className="font-normal text-black/50">Calculated at checkout</span>
-          </p>
-
-          <p className="mt-2 text-[14px] font-inter font-medium text-black">
             Courier company:{" "}
             <span className="font-normal text-black/50">Bolt</span>
           </p>
@@ -454,17 +306,26 @@ export default function ProductDetailsPage() {
 
         <div className="mt-4 w-full h-[4px] bg-[#EEEEEE]" />
 
+      {/* Buy with confidence: early delivery price, payment, pickup (only when real) */}
+      <BuyWithConfidence
+        area={buyerArea}
+        onChooseArea={() => setAreaOpen(true)}
+        pickupAvailable={pickupAvailable}
+      />
+
+      {/* Space so the fixed Add to cart bar never covers the last row */}
+      <div className="h-[88px]" />
+
       {/* ADD TO CART SECTION — z-index bumped so it stays above the full-screen viewer */}
       <AddToCartButton
         product={product}
-        Originalprice={activeVariant?.price ?? product.price}
-        selectedColor={selectedColor}
-        selectedSize={selectedSize}
-        selectedQuantity={selectedQuantity}
-        onQuantitySync={setSelectedQuantity}
-        displaySku={displaySku}
-        displayQuantity={displayQuantity}
-        onSuccess={() => alert("Added to cart successfully!")}
+        Originalprice={v.price}
+        selectedColor={v.color}
+        selectedSize={v.size}
+        selectedQuantity={v.quantity}
+        onQuantitySync={v.setQuantity}
+        displaySku={v.sku}
+        displayQuantity={v.stock}
         isOutOfStock={isOutOfStock}
       />
 
@@ -482,7 +343,17 @@ export default function ProductDetailsPage() {
         </InfoModal>
       )}
 
-      {/* ← NEW: Full-screen image viewer with blurred backdrop */}
+      {/* Area picker for the early delivery price. z-[1100] keeps it above the Add to cart bar (z-[1000]). */}
+      <div className="relative z-[1100]">
+        <AreaPickerSheet
+          open={areaOpen}
+          selected={buyerArea}
+          onSelect={handleAreaSelect}
+          onClose={() => setAreaOpen(false)}
+        />
+      </div>
+
+      {/* Full-screen image viewer with blurred backdrop */}
       {isViewerOpen && (
         <div 
           className="fixed inset-0 z-[900] bg-black/85 backdrop-blur-xl flex flex-col"
@@ -498,44 +369,20 @@ export default function ProductDetailsPage() {
             </button>
           </div>
 
-          {/* Same swipe/drag logic, same currentIndex — stays in sync with the inline carousel */}
+          {/* Same carousel, same index: stays in sync with the inline one */}
           <div
             className="relative flex-1 overflow-hidden"
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
             onClick={(e) => e.stopPropagation()}
-            ref={viewerCarouselRef}
           >
-            <div
-              className={`flex h-full ${trackTransition}`}
-              style={{ transform: `translateX(calc(-${currentIndex * 100}% + ${trackOffset}px))` }}
-            >
-              {images.map((img, idx) => (
-                <img
-                  key={idx}
-                  src={img.url}
-                  alt={`product-image-full-${idx}`}
-                  className="w-full h-full object-contain flex-shrink-0"
-                />
-              ))}
-            </div>
-
-            {images.length > 1 && (
-              <div className="absolute bottom-4 left-0 right-0 flex justify-center items-center gap-[6px]">
-                {images.map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-full transition-all duration-300"
-                    style={{
-                      width: currentIndex === idx ? "8px" : "6px",
-                      height: currentIndex === idx ? "8px" : "6px",
-                      backgroundColor: currentIndex === idx ? "#ffffff" : "rgba(255,255,255,0.4)",
-                    }}
-                  />
-                ))}
-              </div>
-            )}
+            <ProductImageCarousel
+              images={images}
+              index={currentIndex}
+              onIndexChange={setCurrentIndex}
+              className="relative h-full overflow-hidden"
+              imageClassName="w-full h-full object-contain flex-shrink-0"
+              dotsClassName="bottom-4"
+              inactiveDot="rgba(255,255,255,0.4)"
+            />
           </div>
 
           {/* Spacer so the fixed AddToCartButton bar doesn't cover the last bit of image */}
@@ -543,6 +390,6 @@ export default function ProductDetailsPage() {
         </div>
       )}
 
-    </div>
+    </motion.div>
   );
 }
