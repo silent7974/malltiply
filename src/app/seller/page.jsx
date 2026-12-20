@@ -164,7 +164,7 @@ export default function SellerIndexPage() {
         </section>
 
         <section className="py-10">
-          <motion.h2 {...reveal(0)} className={`${heading} px-5 text-[20px] font-semibold`}>
+          <motion.h2 {...reveal(0)} className={`${heading} px-5  text-center text-[20px] font-semibold`}>
             Common seller questions
           </motion.h2>
           <motion.div {...reveal(0.05)} className="mt-4">
