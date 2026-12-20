@@ -10,9 +10,14 @@
 
 import { DELIVERY_AREA_DATA, DELIVERY_GROUPS } from "@/lib/data/deliveryQuotes";
 
-// Free delivery: the Malltiply Originals items in the order must add up to at
-// least this amount. See computeDelivery() below.
-export const FREE_DELIVERY_THRESHOLD = 36000;
+// Delivery discount: when the Malltiply Originals items in an order add up to at
+// least the threshold, Malltiply covers up to DELIVERY_DISCOUNT_CAP of the delivery
+// fee. The buyer pays the rest (never below 0). See computeDelivery() below.
+export const DELIVERY_DISCOUNT_THRESHOLD = 36000;
+export const DELIVERY_DISCOUNT_CAP = 3000;
+
+// Old name, kept so nothing breaks. New code should use DELIVERY_DISCOUNT_THRESHOLD.
+export const FREE_DELIVERY_THRESHOLD = DELIVERY_DISCOUNT_THRESHOLD;
 
 const BUFFER_PERCENT = 5;
 
@@ -57,31 +62,37 @@ export function getAreaFee(name) {
 }
 
 /**
- * Decides the delivery price for an order. The SERVER runs this and its answer
+ * Decides what delivery costs for an order. The SERVER runs this and its answer
  * is the one that counts. The browser only shows what the server says.
  *
- * Free delivery: when the Malltiply Originals items in the order add up to at
- * least FREE_DELIVERY_THRESHOLD. Other sellers' items in the same order do not
- * block it (and do not count toward it). Everyone else pays their area's price.
+ * - method "pickup": no delivery fee.
+ * - Otherwise the full fee is the Bolt price for the buyer's area (+5%). When the
+ *   Malltiply Originals items add up to the threshold, Malltiply covers up to
+ *   DELIVERY_DISCOUNT_CAP of it. Other sellers' items in the same cart do not
+ *   block this (and do not count toward it).
  *
- * reason: "originals-free" | "below-threshold" | "no-originals"
+ * Returns { fee (what the buyer pays), fullFee, covered, free, reason }.
+ * reason: "pickup" | "originals-free" | "originals-discount" | "below-threshold" | "no-originals"
  */
-export function computeDelivery({ originalsTotal = 0, area }) {
-  const areaFee = getAreaFee(area);
-
-  if (originalsTotal >= FREE_DELIVERY_THRESHOLD) {
-    return { fee: 0, free: true, reason: "originals-free", areaFee };
+export function computeDelivery({ originalsTotal = 0, area, method = "delivery" }) {
+  if (method === "pickup") {
+    return { fee: 0, fullFee: 0, covered: 0, free: false, reason: "pickup" };
   }
-  return {
-    fee: areaFee,
-    free: false,
-    reason: originalsTotal > 0 ? "below-threshold" : "no-originals",
-    areaFee,
-  };
+
+  const fullFee = getAreaFee(area);
+  const qualifies = originalsTotal >= DELIVERY_DISCOUNT_THRESHOLD;
+  const covered = qualifies ? Math.min(DELIVERY_DISCOUNT_CAP, fullFee) : 0;
+  const fee = fullFee - covered;
+
+  let reason;
+  if (qualifies) reason = fee === 0 ? "originals-free" : "originals-discount";
+  else reason = originalsTotal > 0 ? "below-threshold" : "no-originals";
+
+  return { fee, fullFee, covered, free: qualifies && fee === 0, reason };
 }
 
-// Old name, kept so nothing breaks. It NEVER gives free delivery, because it
-// cannot know who the sellers are. Use computeDelivery() instead.
+// Old name, kept so nothing breaks. It NEVER discounts, because it cannot know
+// who the sellers are. Use computeDelivery() instead.
 export function calculateDeliveryFee(_orderTotal, area) {
   return getAreaFee(area);
 }

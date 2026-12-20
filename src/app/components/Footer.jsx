@@ -212,7 +212,11 @@ export default function Footer() {
             </p>
 
             <p className="text-[13px] font-inter text-black mb-3">
-              Delivery time is guaranteed within 24 hours, anything below depends on the seller’s processing time and the delivery location
+              Abuja orders usually arrive within 24 hours. Delivery time can vary with the seller's processing time and your location.
+            </p>
+
+            <p className="text-[13px] font-inter text-black mb-3">
+              Some items can be collected from our pickup point in Life Camp, with no delivery fee. You will see the Pickup option in your cart when it is available.
             </p>
 
             <p className="text-[13px] font-inter text-black">

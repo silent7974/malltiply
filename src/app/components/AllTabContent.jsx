@@ -3,6 +3,7 @@
 import { useGetPublicProductsQuery } from "@/redux/services/productApi"
 import ProductGrid from "./ui/ProductGrid"
 import Spinner from "./Spinner"
+import ProductGridSkeleton from "./ProductGridSkeleton"
 
 
 export default function AllTabContent({ activeTab }) {
@@ -32,7 +33,7 @@ export default function AllTabContent({ activeTab }) {
 
     case "All":
     default:
-      if (isLoading) return <Spinner />
+      if (isLoading) return <ProductGridSkeleton />
       if (error) return <div className="p-4 text-red-500">Failed to load products</div>
 
       // Same newest-first sort as "New In" — "All" should default to

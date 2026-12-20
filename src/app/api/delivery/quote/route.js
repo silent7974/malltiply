@@ -1,33 +1,43 @@
 import { NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
-import { validateOrderItems } from "@/lib/orders/validateOrderItems";
+import { validateOrderItems, OrderValidationError } from "@/lib/orders/validateOrderItems";
 import { computeDelivery } from "@/lib/utils/calculateDeliveryFee";
 
-// Checkout asks "what will this cost?" before any order exists. The answer
-// comes from the same code the order routes use, so the number the buyer sees
-// is the number they are charged.
+// Checkout and the cart ask "what will this cost?" before any order exists. The
+// answer comes from the same code the order routes use, so the number the buyer
+// sees is the number they are charged.
 export async function POST(req) {
   try {
     await dbConnect();
-    const { items, area } = await req.json();
+    const { items, area, method } = await req.json();
+    const isPickup = method === "pickup";
 
     const validated = await validateOrderItems(items);
+    if (isPickup && !validated.pickupAvailable) {
+      throw new OrderValidationError(
+        "Pickup is only for items we keep ourselves. Please choose delivery for this cart."
+      );
+    }
+
     const delivery = computeDelivery({
       originalsTotal: validated.originalsTotal,
       area,
+      method: isPickup ? "pickup" : "delivery",
     });
 
     return NextResponse.json({
+      method: isPickup ? "pickup" : "delivery",
       itemsTotal: validated.itemsTotal,
       originalsTotal: validated.originalsTotal,
+      pickupAvailable: validated.pickupAvailable,
       fee: delivery.fee,
+      fullFee: delivery.fullFee,
+      covered: delivery.covered,
       free: delivery.free,
       reason: delivery.reason,
-      areaFee: delivery.areaFee,
       total: validated.itemsTotal + delivery.fee,
     });
   } catch (err) {
-    // Messages like "X has only 2 item(s) available" are written for buyers
     if (err?.name === "OrderValidationError") {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }

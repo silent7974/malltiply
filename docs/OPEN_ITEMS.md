@@ -1,6 +1,6 @@
 # Open items
 
-Last updated: 22 November 2026
+Last updated: 6 December 2026
 
 One line per item. When it is done, move it to "Closed" with the date.
 Owner: **H** = Hassan, **B** = Belel, **C** = Claude (lead dev), **M2/M3** = other AI models.
@@ -42,10 +42,9 @@ can mark an order as paid.
 
 | ID | Item | Next step | Owner |
 |---|---|---|---|
-| D1 | All quotes were taken at 6pm to 7pm (the high end) | Re-quote 5 or 6 places at midday and compare | H |
-| D2 | Check: Ivy Apartments (₦4,300, left out as a likely one-off), Zuba (quote time unknown), Idu (₦3,200 for 3.7km), Kubwa (₦3,000 to ₦5,600), Mpape (no quote) | Re-quote each. Update `deliveryQuotes.js` | H |
-| D3 | Prices go stale (fuel price, Bolt changes) | Refresh the whole card every 4 to 8 weeks | H |
-| D5 | Pickup option (Stage 2) | Public pickup point, never a home address. Only when all items share one pickup point | C |
+| D2 | Idu (₦3,200 for 3.7km) was not re-quoted. Ivy, Zuba, Kubwa and Mpape were checked on 5 and 6 Dec | Re-quote Idu on the next quote day | H |
+| D3 | **Quote day: Wed 30 Dec 2026**, the same day as the monthly FEEDBACK.md update, then the last day of every month. Re-quote 6 places and add them to `deliveryQuotes.js`. **Also, any time a real Bolt booking costs more than the fee the buyer paid, add that quote straight away** | Put a repeating event on your phone calendar: last day of the month, 12pm | H |
+| D5 | Pickup (Stage 2): public pickup point, free, pay first. Ready window, a 4-digit pickup code (so a rider sent by the buyer can collect), optional collector name and phone, "Ready for pickup" and "Collected" shown with the existing order statuses. Exact instructions stay out of the repo (environment variable). Only when every item's seller holds stock at the pickup point | Decide the pickup point and which sellers qualify, then build | C + H |
 | D6 | Seller-to-buyer pricing (Stage 3): the fee is always priced from the Life Camp hub, so a seller's item that ships from elsewhere (for example Jabi to Wuye, about ₦2,700) is overcharged or undercharged | Map pins for buyers and sellers. One shipment per seller | C |
 
 ## Buyer-facing quick wins
@@ -55,6 +54,8 @@ can mark an order as paid.
 | H1 | Homepage still shows products from inactive sellers (and old supplier products) | Hide inactive sellers' products. Small change in the public products route | C |
 | H2 | No store or collection page for Malltiply Originals (a clean page for the link in bio) | Simple page listing Originals products | C |
 | H3 | The support WhatsApp number is typed in 4 places | One constant, so switching to a business number is a one-line change | C |
+| H4 | Product page is the real landing page (links sent in DMs) but says nothing about pickup, bank transfer or the delivery price | Add a short "Buy with confidence" strip and an early "Delivery to: area, price" line using `AreaPickerSheet`. Until pickup ships, a prefilled WhatsApp "Ask about pickup" button | C |
+| H5 | Homepage is a plain list of products | Calm mall-style homepage (see the design notes). Lower priority: almost nobody lands there | C |
 | B1 | Order emails land in spam | Set up a proper sender domain (SPF and DKIM) | C + H |
 | B2 | Logout is broken for signed-in buyers | Send the sign-out route and where it is called | C |
 | B3 | Guest details stay in the phone's storage after payment | Decide: clear after a paid order? (Trade-off: repeat buyers retype) | H |
@@ -82,6 +83,8 @@ can mark an order as paid.
 
 ## Closed
 
+- Midday vs evening Bolt prices (5 and 6 Dec 2026): 10 places quoted twice. 5 did not move, 2 were higher at midday (+₦100, +₦300), 3 were lower (₦400 to ₦600 less). No consistent peak premium, so keep using the highest quote seen. The old card was short on 2 of 10 (Utako by ₦100, Ivy by ₦300). Fixed by adding the new quotes
+- Ivy Apartments is a real price (₦3,700 to ₦4,300), so it is now its own place. Zuba split into FHA Estate and General. Mpape added (6 Dec 2026)
 - Checkout email validation and plain error messages (Nov 2026)
 - `settlePaidOrder` rewritten: one payment can no longer subtract stock twice (Nov 2026)
 - "Mark as paid" hole in `PATCH /api/orders/[id]` removed in code (Nov 2026). Not live until G1

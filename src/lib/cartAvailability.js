@@ -113,3 +113,74 @@ export function getVariantImage(product, { color } = {}) {
   // the first image exactly as before, so untagged products keep working.
   return images[0]?.url || "";
 }
+
+// ---------------------------------------------------------------------------
+// Added 20 Dec 2026 for the buyer screens (product page, cart sheet, homepage).
+// Paste at the BOTTOM of lib/cartAvailability.js. Nothing above this line changes.
+//
+// Rule kept in one place: stock and price still come from getAvailableQuantity()
+// and getVariantPrice() above. These helpers only list and find variants, so the
+// screens never keep their own copy of the matching rules.
+// ---------------------------------------------------------------------------
+
+// The size-like value of a variant: size, or measurement / memory / ram
+export function getVariantSizeValue(v) {
+  return v?.size ?? v?.measurement ?? v?.memory ?? v?.ram ?? null;
+}
+
+// Base variant + variantColumns, with the same empty-variant filter as above
+export function getMergedVariants(product) {
+  if (!product) return [];
+
+  const rawVariants = product.variants;
+  const baseVariants = (
+    Array.isArray(rawVariants)
+      ? rawVariants
+      : rawVariants && typeof rawVariants === "object"
+      ? [rawVariants]
+      : []
+  )
+    .filter((v) => v && (v.color || v.size || v.measurement || v.memory || v.ram))
+    .map((v) => ({
+      ...v,
+      price: v.price ?? product.price,
+      sku: v.sku ?? product.sku,
+      quantity: v.quantity ?? product.quantity,
+    }));
+
+  const extraVariants = (Array.isArray(product.variantColumns) ? product.variantColumns : []).map(
+    (v) => ({
+      ...v,
+      price: v.price ?? product.price,
+      sku: v.sku ?? product.sku,
+      quantity: v.quantity ?? product.quantity,
+    })
+  );
+
+  return [...baseVariants, ...extraVariants];
+}
+
+// The variant a color/size refers to (same matching as getAvailableQuantity)
+export function findVariant(product, { color, size } = {}) {
+  return (
+    getMergedVariants(product).find((v) => {
+      const colorMatches = !v.color || !color ? true : normalize(v.color) === normalize(color);
+      const variantSizeValue = getVariantSizeValue(v);
+      const sizeMatches =
+        !variantSizeValue || !size ? true : normalize(variantSizeValue) === normalize(size);
+      return colorMatches && sizeMatches;
+    }) || null
+  );
+}
+
+// Everything in stock across all colors and sizes (used for "Almost gone")
+export function getTotalQuantity(product) {
+  if (!product) return 0;
+  const variants = getMergedVariants(product);
+  if (variants.length === 0) return product.quantity ?? 0;
+  return variants.reduce(
+    (sum, v) =>
+      sum + getAvailableQuantity(product, { color: v.color, size: getVariantSizeValue(v) }),
+    0
+  );
+}

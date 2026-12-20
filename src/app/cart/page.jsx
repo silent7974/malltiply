@@ -16,7 +16,10 @@ import AddNewAddress from "../components/AddNewAddress";
 import CheckoutPage from "../components/CheckoutPage";
 import { useMeQuery } from "@/redux/services/authApi";
 import GuestAddressForm from "../components/GuestAddressForm";
+import FreeDeliveryProgress from "../components/FreeDeliveryProgress";
 import { validateDeliveryDetails } from "@/lib/utils/validators"
+import { PICKUP_POINT } from "@/lib/data/pickupPoint";
+import useDeliveryQuote from "@/lib/hooks/useDeliveryQuote";
 
 export default function CartPage() {
   const dispatch = useDispatch();
@@ -28,8 +31,27 @@ export default function CartPage() {
 
   const [showAddressModal, setShowAddressModal] = useState(false);
 
+  // How the buyer gets the order: "delivery" or "pickup". Chosen here, so pickup
+  // buyers skip the address form.
+  const [fulfillment, setFulfillment] = useState("delivery");
+
   const { data: me } = useMeQuery()
   const user = me?.user
+
+  // The server tells us how much of the cart is Malltiply Originals and whether
+  // pickup is possible. The cart page only shows what the server says.
+  const { quote, loading: quoteLoading } = useDeliveryQuote({
+    items: cart.items,
+    method: "delivery",
+  });
+
+  // If pickup stops being possible (an item was added from another seller, or the
+  // check failed), go back to delivery so the buyer never reaches checkout stuck.
+  useEffect(() => {
+    if (fulfillment === "pickup" && !quoteLoading && !quote?.pickupAvailable) {
+      setFulfillment("delivery");
+    }
+  }, [fulfillment, quote, quoteLoading]);
 
   const hasSavedDetails = () => {
     let source = user;
@@ -40,7 +62,7 @@ export default function CartPage() {
     return validateDeliveryDetails(
       { fullName: source.fullName, phone: source.phone, email: source.email,
         street: source.address?.street, district: source.address?.district },
-      { requireEmail: true }
+      { requireEmail: true, requireAddress: fulfillment !== "pickup" }
     ).ok;
   }
 
@@ -189,6 +211,18 @@ export default function CartPage() {
     setSelectedIds([])
     setDropdownOpen(false)
   }
+
+  // What to show in the "how do you want it" block
+  const originalsTotal = quote?.originalsTotal ?? 0;
+  const showReceiveBlock =
+    cart.items.length > 0 && quote && (quote.pickupAvailable || originalsTotal > 0);
+
+  const choiceClass = (active) =>
+    `flex-1 h-[36px] rounded-[4px] text-[12px] font-inter font-medium border transition ${
+      active
+        ? "bg-[#005770] text-white border-[#005770]"
+        : "bg-white text-black/70 border-black/20"
+    }`;
 
   return (
     <div className="px-4 py-4 min-h-screen bg-white relative pb-[140px]">
@@ -398,6 +432,50 @@ export default function CartPage() {
         )}
       </div>
 
+      {/* How the buyer gets the order, and the delivery discount progress */}
+      {showReceiveBlock && (
+        <div className="mt-3 border border-black/10 rounded-[4px] p-3">
+          {quote.pickupAvailable ? (
+            <>
+              <p className="text-[12px] font-inter font-medium text-black mb-[8px]">
+                How do you want to get your order?
+              </p>
+              <div className="flex gap-[8px]">
+                <button
+                  type="button"
+                  aria-pressed={fulfillment === "delivery"}
+                  onClick={() => setFulfillment("delivery")}
+                  className={choiceClass(fulfillment === "delivery")}
+                >
+                  Delivery
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={fulfillment === "pickup"}
+                  onClick={() => setFulfillment("pickup")}
+                  className={choiceClass(fulfillment === "pickup")}
+                >
+                  Pickup: no delivery fee
+                </button>
+              </div>
+              {fulfillment === "pickup" && (
+                <p className="text-[10px] font-inter text-black/50 mt-[8px]">
+                  {PICKUP_POINT.name}, {PICKUP_POINT.area}. The exact location and phone number are shared after you pay.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-[10px] font-inter text-black/50">
+              Pickup is only for items we keep ourselves. Your cart has items from other sellers, so this order will be delivered.
+            </p>
+          )}
+
+          {fulfillment === "delivery" && originalsTotal > 0 && (
+            <FreeDeliveryProgress originalsTotal={originalsTotal} />
+          )}
+        </div>
+      )}
+
       {/* Availability Notice */}
       {cart.items.length > 0 && (
         <div className="mt-2 w-full bg-[#EEEEEE] h-[32px] flex items-center gap-2 px-4 rounded-[4px]">
@@ -441,11 +519,13 @@ export default function CartPage() {
           >
             {user ? (
               <AddNewAddress
+                pickup={fulfillment === "pickup"}
                 onClose={() => setShowAddressModal(false)}
                 onSaveSuccess={() => { setShowAddressModal(false); setShowCheckoutPage(true) }}
               />
             ) : (
               <GuestAddressForm
+                pickup={fulfillment === "pickup"}
                 onClose={() => setShowAddressModal(false)}
                 onSaveSuccess={() => { setShowAddressModal(false); setShowCheckoutPage(true) }}
               />
@@ -464,6 +544,7 @@ export default function CartPage() {
             className="fixed top-0 right-0 w-full max-w-[420px] h-full bg-white z-[999] shadow-2xl overflow-y-auto"
           >
           <CheckoutPage
+            fulfillment={fulfillment}
             onClose={() => setShowCheckoutPage(false)}
             onEditAddress={() => { setShowCheckoutPage(false); setShowAddressModal(true) }}
           />

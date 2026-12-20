@@ -54,6 +54,8 @@ const OrderSchema = new mongoose.Schema({
   itemsTotal: Number,
   discountTotal: Number,
   shippingFee: Number,
+  deliveryFullFee: Number,  // full Bolt price before the discount
+  deliveryCovered: Number,  // how much Malltiply paid (₦0 to ₦3,000)
   totalAmount: Number,
 
   orderStatus: {

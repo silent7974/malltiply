@@ -41,7 +41,7 @@ export function isValidNgPhone(value) {
 
 // Returns { ok, errors, cleaned }. `errors` is { fieldName: "plain message" }
 // in form order, so Object.values(errors)[0] is the first thing to fix.
-export function validateDeliveryDetails(input = {}, { requireEmail = true } = {}) {
+export function validateDeliveryDetails(input = {}, { requireEmail = true, requireAddress = true } = {}) {
   const errors = {};
 
   const fullName = String(input.fullName ?? "").trim().replace(/\s+/g, " ");
@@ -53,8 +53,8 @@ export function validateDeliveryDetails(input = {}, { requireEmail = true } = {}
   if (fullName.length < 2) errors.fullName = FIELD_MESSAGES.fullName;
   if (!isValidNgPhone(phone)) errors.phone = FIELD_MESSAGES.phone;
   if (requireEmail && !isValidEmail(email)) errors.email = FIELD_MESSAGES.email;
-  if (street.length < 3) errors.street = FIELD_MESSAGES.street;
-  if (!district) errors.district = FIELD_MESSAGES.district;
+  if (requireAddress && street.length < 3) errors.street = FIELD_MESSAGES.street;
+  if (requireAddress && !district) errors.district = FIELD_MESSAGES.district;
 
   return {
     ok: Object.keys(errors).length === 0,

@@ -1,16 +1,21 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useSelector } from "react-redux";
 import { ChevronLeft, CreditCardIcon } from "lucide-react";
 import Image from "next/image";
 import { useMeQuery } from "@/redux/services/authApi";
 import { useCreateGuestOrderMutation, useCreateOrderMutation } from "@/redux/services/orderApi";
 import formatPrice from "@/lib/utils/formatPrice";
-import PickupPage from "./PickupPage";
 import { useInitializePaymentMutation } from "@/redux/services/paymentApi";
-import { FREE_DELIVERY_THRESHOLD } from "@/lib/utils/calculateDeliveryFee";
+import {
+  DELIVERY_DISCOUNT_THRESHOLD,
+  DELIVERY_DISCOUNT_CAP,
+} from "@/lib/utils/calculateDeliveryFee";
 import { validateDeliveryDetails } from "@/lib/utils/validators";
+import { PICKUP_POINT } from "@/lib/data/pickupPoint";
+import useDeliveryQuote from "@/lib/hooks/useDeliveryQuote";
+import FreeDeliveryProgress from "./FreeDeliveryProgress";
 
 const SUPPORT_WHATSAPP_URL = "https://wa.me/2349065941258";
 
@@ -32,7 +37,9 @@ function getErrorMessage(err, fallback) {
   return fallback;
 }
 
-export default function CheckoutPage({ onClose, onEditAddress }) {
+// fulfillment is chosen on the cart page: "delivery" (default) or "pickup".
+export default function CheckoutPage({ onClose, onEditAddress, fulfillment = "delivery" }) {
+  const isPickup = fulfillment === "pickup";
   const { data } = useMeQuery();
   const user = data?.user;
   const cart = useSelector((state) => state.cart);
@@ -47,20 +54,12 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
     return () => window.removeEventListener("popstate", handlePop);
   }, []);
 
-  const [selectedShipping, setSelectedShipping] = useState("standard");
-  const [selectedPickupStation, setSelectedPickupStation] = useState(null);
-  const [showPickupPage, setShowPickupPage] = useState(false);
   const [createOrder] = useCreateOrderMutation();
   const [createGuestOrder] = useCreateGuestOrderMutation();
   const [initializePayment] = useInitializePaymentMutation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stage, setStage] = useState(null); // null | "order" | "payment"
   const [error, setError] = useState(null); // { message, canEdit }
-
-  // The price the SERVER works out: items total, delivery fee, total.
-  const [quote, setQuote] = useState(null);
-  const [quoteError, setQuoteError] = useState("");
-  const [quoteTry, setQuoteTry] = useState(0);
 
   // Remembers the order we already created, so a retry after a payment
   // failure reuses it instead of creating a duplicate.
@@ -93,67 +92,30 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
     ? user.address?.district
     : guestInfo?.address?.district;
 
-  // Ask the server for the price whenever the cart or the area changes.
-  const quoteKey = JSON.stringify([
-    cart.items.map((i) => [getProductId(i), i.color ?? null, i.size ?? null, i.quantity]),
-    buyerDistrict ?? null,
-  ]);
-
-  useEffect(() => {
-    if (cart.items.length === 0) return;
-    const controller = new AbortController();
-    setQuote(null);
-    setQuoteError("");
-
-    (async () => {
-      try {
-        const res = await fetch("/api/delivery/quote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            area: buyerDistrict,
-            items: cart.items.map((i) => ({
-              productId: getProductId(i),
-              color: i.color,
-              size: i.size,
-              quantity: i.quantity,
-              sku: i.sku,
-              price: i.price,
-              image: i.image,
-            })),
-          }),
-          signal: controller.signal,
-        });
-        const body = await res.json().catch(() => null);
-        if (!res.ok) {
-          throw new Error(body?.error || "We could not work out your delivery fee. Please try again.");
-        }
-        setQuote(body);
-      } catch (err) {
-        if (err?.name === "AbortError") return;
-        setQuoteError(
-          err instanceof TypeError
-            ? "We could not reach the server. Please check your internet connection and try again."
-            : err.message
-        );
-      }
-    })();
-
-    return () => controller.abort();
-  }, [quoteKey, quoteTry]);
+  // The price the SERVER works out. The hook keeps the old answer on screen while
+  // a new one loads, so we only trust it when it is for THIS fulfillment and loaded.
+  const { quote: rawQuote, loading: quoteLoading, error: quoteError, retry } = useDeliveryQuote({
+    items: cart.items,
+    area: buyerDistrict,
+    method: isPickup ? "pickup" : "delivery",
+  });
+  const quote =
+    rawQuote && !quoteLoading && rawQuote.method === (isPickup ? "pickup" : "delivery")
+      ? rawQuote
+      : null;
 
   const itemsTotal = quote ? quote.itemsTotal : cart.totalPrice;
   const deliveryFee = quote ? quote.fee : null;
   const orderTotal = quote ? quote.total : null;
-  const isFreeDelivery = quote?.free === true;
   const priceChanged = quote && quote.itemsTotal !== cart.totalPrice;
+  const hasDiscount = quote && !isPickup && quote.covered > 0;
 
   const handlePlaceOrder = async () => {
     if (isSubmitting) return;
     setError(null);
 
     // 1. Check everything BEFORE creating an order, so a typo never
-    //    leaves a half-finished order behind.
+    //    leaves a half-finished order behind. Pickup needs no street or area.
     const check = validateDeliveryDetails(
       {
         fullName: activeUser?.fullName,
@@ -162,13 +124,15 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
         street: activeUser?.address?.street,
         district: activeUser?.address?.district,
       },
-      { requireEmail: true }
+      { requireEmail: true, requireAddress: !isPickup }
     );
 
     if (!activeUser || !check.ok) {
       setError({
         message: !activeUser
-          ? "Please add your delivery details first."
+          ? isPickup
+            ? "Please add your details first."
+            : "Please add your delivery details first."
           : Object.values(check.errors)[0],
         canEdit: true,
       });
@@ -184,13 +148,17 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
     }
 
     const details = check.cleaned;
-    const shippingAddress = {
-      fullName: details.fullName,
-      phone: details.phone,
-      city: "Abuja",
-      street: details.street,
-      district: details.district,
-    };
+    // Pickup: name, phone and city only. Delivery: the full address.
+    const shippingAddress = isPickup
+      ? { fullName: details.fullName, phone: details.phone, city: "Abuja" }
+      : {
+          fullName: details.fullName,
+          phone: details.phone,
+          city: "Abuja",
+          street: details.street,
+          district: details.district,
+        };
+    // Keeps any address the guest saved before, even for pickup
     const guestPayload = {
       fullName: details.fullName,
       phone: details.phone,
@@ -198,12 +166,15 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
       address: { city: "Abuja", street: details.street, district: details.district },
     };
 
-    // Same cart + same price + same address = same order
+    // Same cart + same price + same way of receiving it = same order
     const signature = JSON.stringify({
       items: cart.items.map((i) => [getProductId(i), i.color ?? null, i.size ?? null, i.quantity]),
       itemsTotal: quote.itemsTotal,
       fee: quote.fee,
-      to: [details.fullName, details.phone, details.street, details.district],
+      method: isPickup ? "pickup" : "delivery",
+      to: isPickup
+        ? [details.fullName, details.phone]
+        : [details.fullName, details.phone, details.street, details.district],
       email: details.email,
     });
 
@@ -221,8 +192,7 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
       } else {
         const orderData = {
           items: cart.items,
-          shippingMethod: selectedShipping,
-          pickupAddress: selectedPickupStation,
+          shippingMethod: isPickup ? "pickup" : "standard",
           shippingAddress,
           paymentStatus: "pending",
           // The server works out its own prices and fee; these are for reference only
@@ -251,7 +221,7 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
         // to Paystack with a total they have not seen.
         if (Number(payableAmount) !== Number(quote.total)) {
           pendingOrderRef.current = null;
-          setQuoteTry((n) => n + 1);
+          retry();
           setError({
             message: "Some prices changed while you were checking out. Please check your new total and tap Submit again.",
             canEdit: false,
@@ -319,7 +289,7 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
         </div>
       </div>
 
-      {/* Address */}
+      {/* Address (delivery) or details (pickup) */}
       <div className="mx-[16px] flex flex-col gap-[8px] mb-[16px]">
         <div className="flex items-start justify-between">
           <p className="text-[14px] font-inter font-medium text-black">{activeUser?.fullName}</p>
@@ -334,11 +304,15 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
           )}
         </div>
         <p className="text-[14px] font-inter text-black/70">{activeUser?.phone}</p>
-        <p className="text-[14px] font-inter font-medium text-[#005770]">{activeUser?.address?.street}</p>
-        <p className="text-[14px] font-inter text-black">
-          {activeUser?.address?.district}, {activeUser?.address?.city}
-          <br /> Nigeria
-        </p>
+        {!isPickup && (
+          <>
+            <p className="text-[14px] font-inter font-medium text-[#005770]">{activeUser?.address?.street}</p>
+            <p className="text-[14px] font-inter text-black">
+              {activeUser?.address?.district}, {activeUser?.address?.city}
+              <br /> Nigeria
+            </p>
+          </>
+        )}
         {activeUser?.email && (
           <p className="text-[12px] font-inter text-black/50">
             Receipt will be sent to {activeUser.email}
@@ -398,36 +372,53 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
       <div className="h-[4px] bg-[#EEEEEE] w-full mb-[16px]" />
 
       {/* Shipping */}
-      <p className="text-[14px] mx-[16px] font-inter font-medium mb-[8px]">Shipping</p>
+      <p className="text-[14px] mx-[16px] font-inter font-medium mb-[8px]">
+        {isPickup ? "Pickup" : "Shipping"}
+      </p>
 
       <div className="mx-[16px] mb-[8px]">
         <div className="flex items-start gap-[8px]">
           <div className="mt-[4px] flex-shrink-0">
             <Image src="/checkout-indicator.svg" width={14} height={14} alt="Selected" />
           </div>
-          <div className="flex-1">
-            <p className="text-[14px] font-inter font-medium text-[#005770]">
-              {!quote
-                ? "Standard: working out your fee..."
-                : isFreeDelivery
-                ? `Standard: FREE (Malltiply Originals over ₦${formatPrice(FREE_DELIVERY_THRESHOLD)})`
-                : `Standard: ₦${formatPrice(deliveryFee)}`}
-            </p>
-            <p className="text-[12px] font-inter text-black">Delivery within 24 hours</p>
-            <p className="text-[10px] text-black/50">Courier: Bolt · {buyerDistrict}, Abuja</p>
 
-            {/* Why the delivery is not free, in plain words */}
-            {quote?.reason === "no-originals" && (
-              <p className="text-[10px] font-inter text-black/50 mt-[4px]">
-                Free delivery is on Malltiply Originals orders over ₦{formatPrice(FREE_DELIVERY_THRESHOLD)}.
+          {isPickup ? (
+            <div className="flex-1">
+              <p className="text-[14px] font-inter font-medium text-[#005770]">
+                Pickup: no delivery fee
               </p>
-            )}
-            {quote?.reason === "below-threshold" && (
-              <p className="text-[10px] font-inter text-[#005770] mt-[4px]">
-                Add ₦{formatPrice(FREE_DELIVERY_THRESHOLD - quote.originalsTotal)} more of Malltiply Originals for free delivery
+              <p className="text-[12px] font-inter text-black">
+                {PICKUP_POINT.name}, {PICKUP_POINT.area}
               </p>
-            )}
-          </div>
+              <p className="text-[10px] font-inter text-black/50 mt-[2px]">
+                The exact location and phone number are shared after you pay.
+              </p>
+            </div>
+          ) : (
+            <div className="flex-1">
+              <p className="text-[14px] font-inter font-medium text-[#005770]">
+                {!quote
+                  ? "Standard: working out your fee..."
+                  : hasDiscount
+                  ? `Delivery ₦${formatPrice(quote.fullFee)} · Malltiply covers ₦${formatPrice(quote.covered)} · You pay ₦${formatPrice(deliveryFee)}`
+                  : `Standard: ₦${formatPrice(deliveryFee)}`}
+              </p>
+              <p className="text-[12px] font-inter text-black">Delivery within 24 hours</p>
+              <p className="text-[10px] text-black/50">Courier: Bolt · {buyerDistrict}, Abuja</p>
+
+              {/* Why there is no discount, in plain words */}
+              {quote?.reason === "no-originals" && (
+                <p className="text-[10px] font-inter text-black/50 mt-[4px]">
+                  ₦{formatPrice(DELIVERY_DISCOUNT_CAP)} off delivery on Malltiply Originals orders over ₦{formatPrice(DELIVERY_DISCOUNT_THRESHOLD)}.
+                </p>
+              )}
+              {(quote?.reason === "below-threshold" ||
+                quote?.reason === "originals-discount" ||
+                quote?.reason === "originals-free") && (
+                <FreeDeliveryProgress originalsTotal={quote.originalsTotal} />
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -446,10 +437,18 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
         </div>
         <div className="flex justify-between">
           <p className="text-[13px] font-inter text-black/60">Delivery</p>
-          <p className={`text-[13px] font-inter font-medium ${isFreeDelivery ? "text-[#005770]" : "text-black"}`}>
-            {!quote ? "..." : isFreeDelivery ? "FREE" : `₦${formatPrice(deliveryFee)}`}
+          <p className="text-[13px] font-inter text-black">
+            {!quote ? "..." : isPickup ? "No fee (pickup)" : `₦${formatPrice(quote.fullFee)}`}
           </p>
         </div>
+        {hasDiscount && (
+          <div className="flex justify-between">
+            <p className="text-[13px] font-inter text-black/60">Malltiply covers</p>
+            <p className="text-[13px] font-inter font-medium text-[#005770]">
+              -₦{formatPrice(quote.covered)}
+            </p>
+          </div>
+        )}
         <div className="flex justify-between border-t border-black/10 pt-[6px] mt-[2px]">
           <p className="text-[14px] font-inter font-semibold text-black">Total</p>
           <p className="text-[14px] font-inter font-semibold text-black">
@@ -490,7 +489,7 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
             {!error && quoteError && (
               <button
                 type="button"
-                onClick={() => setQuoteTry((n) => n + 1)}
+                onClick={retry}
                 className="text-[12px] font-inter font-semibold text-[#005770] underline"
               >
                 Try again
@@ -516,9 +515,13 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
               <p className="text-[18px] font-inter font-semibold">
                 {quote ? `₦${formatPrice(orderTotal)}` : "..."}
               </p>
-              {quote && !isFreeDelivery && (
+              {quote && (
                 <p className="text-[10px] font-inter text-black/40">
-                  incl. ₦{formatPrice(deliveryFee)} delivery
+                  {isPickup
+                    ? "Pickup: no delivery fee"
+                    : deliveryFee > 0
+                    ? `incl. ₦${formatPrice(deliveryFee)} delivery`
+                    : "Delivery: ₦0"}
                 </p>
               )}
             </div>
@@ -534,24 +537,6 @@ export default function CheckoutPage({ onClose, onEditAddress }) {
           </div>
         </div>
       )}
-
-      {/* Pickup Slide */}
-      <AnimatePresence>
-        {showPickupPage && (
-          <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "tween", duration: 0.35 }}
-            className="fixed top-0 right-0 w-full max-w-[420px] h-full bg-white z-[999] shadow-2xl overflow-y-auto"
-          >
-            <PickupPage
-              onClose={() => setShowPickupPage(false)}
-              setSelectedPickupStation={setSelectedPickupStation}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

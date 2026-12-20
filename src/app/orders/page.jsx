@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { useClearCartMutation } from "@/redux/services/cartApi";
-import { useGetBuyerOrdersQuery, useGetGuestOrdersMutation, useUpdateOrderStatusMutation } from "@/redux/services/orderApi";
+import { useGetBuyerOrdersQuery, useGetGuestOrdersMutation } from "@/redux/services/orderApi";
 import AllOrders from "../components/orders/AllOrders";
 import PendingOrders from "../components/orders/PendingOrders";
 import ProcessingOrders from "../components/orders/ProcessingOrders";
@@ -25,7 +25,6 @@ const TABS = [
 
 export default function OrdersPage() {
   const [clearCart] = useClearCartMutation();
-  const [updateOrderStatus] = useUpdateOrderStatusMutation();
   const [activeTab, setActiveTab] = useState("All");
   const tabRefs = useRef({});
   const dispatch = useDispatch()
@@ -119,7 +118,7 @@ export default function OrdersPage() {
 
       if (!orderId) return;
 
-      await updateOrderStatus({ orderId, status: "paid" }).unwrap();
+      
       if (user) {
         await clearCart().unwrap().catch(console.error)
       }

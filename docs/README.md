@@ -1,6 +1,6 @@
 # Malltiply docs
 
-Last updated: 22 November 2026
+Last updated: 6 December 2026
 
 One place for what we learn and what is still open, so nothing lives only in a
 phone note or a chat. This repo holds the **code** side. The business side

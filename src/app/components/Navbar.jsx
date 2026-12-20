@@ -10,6 +10,7 @@ import { logEvent } from "@/lib/analytics";
 import ProfileModal from "./ProfileModal"
 import { useSelector } from "react-redux"
 import { useMeQuery } from "@/redux/services/authApi"
+import CartBadge from "./CartBadge";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -66,23 +67,7 @@ export default function Navbar() {
           <Link href="/cart" className="relative">
             <ShoppingCart size={28} className="text-black" />
             {totalQuantity > 0 && (
-              <div
-                className="absolute flex items-center justify-center"
-                style={{
-                  top: "-4px",
-                  right: "-6px",
-                  width: "20px",
-                  height: "16px",
-                  borderRadius: "8px",
-                  backgroundColor: "#005770",
-                  color: "#ffffff",
-                  fontSize: "9px",
-                  fontFamily: "Inter",
-                  fontWeight: 600,
-                }}
-              >
-                {totalQuantity}
-              </div>
+              <CartBadge count={totalQuantity} />
             )}
           </Link>
         </div>

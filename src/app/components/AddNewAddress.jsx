@@ -5,12 +5,17 @@ import { ChevronLeft, ChevronDown, Clock } from "lucide-react";
 import Image from "next/image";
 import { useUpdateProfileMutation, useMeQuery } from "@/redux/services/authApi";
 import formatPrice from "@/lib/utils/formatPrice";
-import { FREE_DELIVERY_THRESHOLD } from "@/lib/utils/calculateDeliveryFee";
+import {
+  DELIVERY_DISCOUNT_THRESHOLD,
+  DELIVERY_DISCOUNT_CAP,
+} from "@/lib/utils/calculateDeliveryFee";
 import { validateDeliveryDetails, isValidNgPhone, FIELD_MESSAGES } from "@/lib/utils/validators";
 import FieldError from "./FieldError"
 import AreaPickerSheet from "./AreaPickerSheet";
 
-export default function AddNewAddress({ onClose, onSaveSuccess }) {
+// pickup: the buyer is collecting, so we only need name and phone.
+// Any address already on their account is left as it is.
+export default function AddNewAddress({ onClose, onSaveSuccess, pickup = false }) {
   const { data, isLoading: loadingUser } = useMeQuery();
   const [updateProfile, { isLoading: saving }] = useUpdateProfileMutation();
 
@@ -57,7 +62,7 @@ export default function AddNewAddress({ onClose, onSaveSuccess }) {
   const handleSave = async () => {
     const result = validateDeliveryDetails(
       { fullName, phone, street, district },
-      { requireEmail: false } // signed-in buyers already have an email on their account
+      { requireEmail: false, requireAddress: !pickup } // signed-in buyers already have an email on their account
     );
 
     if (!result.ok) {
@@ -71,7 +76,10 @@ export default function AddNewAddress({ onClose, onSaveSuccess }) {
       await updateProfile({
         fullName: c.fullName,
         phone: c.phone,
-        address: { city: "Abuja", street: c.street, district: c.district },
+        // Pickup: send back only the address they already had (if any), unchanged
+        ...((!pickup || c.street || c.district) && {
+          address: { city: "Abuja", street: c.street, district: c.district },
+        }),
       }).unwrap();
       onSaveSuccess?.(); // cart/page.jsx closes this and opens checkout
     } catch (err) {
@@ -105,7 +113,7 @@ export default function AddNewAddress({ onClose, onSaveSuccess }) {
             onClick={onClose}
           />
           <p className="text-[20px] font-inter font-medium text-black">
-            Add a new address
+            {pickup ? "Your details" : "Add a new address"}
           </p>
           <div className="w-[20px]" />
         </div>
@@ -118,23 +126,25 @@ export default function AddNewAddress({ onClose, onSaveSuccess }) {
           </p>
         </div>
 
-        {/* Notice */}
-        <div className="flex items-center justify-between border border-black/20 rounded-[2px] p-2">
-          <div className="flex items-center gap-1 text-[#005770]">
-            <Clock size={16} />
-            <span className="text-[10px] font-inter font-medium">
-              Free delivery on Malltiply Originals
-            </span>
+        {/* Notice: the discount is for delivery, so pickup buyers do not need it */}
+        {!pickup && (
+          <div className="flex items-center justify-between border border-black/20 rounded-[2px] p-2">
+            <div className="flex items-center gap-1 text-[#005770]">
+              <Clock size={16} />
+              <span className="text-[10px] font-inter font-medium">
+                ₦{formatPrice(DELIVERY_DISCOUNT_CAP)} off delivery on Malltiply Originals
+              </span>
+            </div>
+            <p className="text-[10px] font-inter font-medium text-black/50">
+              over ₦{formatPrice(DELIVERY_DISCOUNT_THRESHOLD)}
+            </p>
           </div>
-          <p className="text-[10px] font-inter font-medium text-black/50">
-            over ₦{formatPrice(FREE_DELIVERY_THRESHOLD)}
-          </p>
-        </div>
+        )}
 
         {/* ----------- Loading Skeleton ----------- */}
         {loadingUser ? (
           <div className="mt-[20px] space-y-4 animate-pulse">
-            {Array.from({ length: 5 }).map((_, i) => (
+            {Array.from({ length: pickup ? 2 : 5 }).map((_, i) => (
               <div key={i} className="h-[32px] bg-gray-200 rounded-md"></div>
             ))}
           </div>
@@ -179,50 +189,54 @@ export default function AddNewAddress({ onClose, onSaveSuccess }) {
               <FieldError message={errors.phone} />
             </div>
 
-            {/* City */}
-            <div>
-              <label className="text-[12px] font-inter font-medium text-black">
-                City
-              </label>
-              <input
-                value="Abuja"
-                disabled
-                className="w-full h-[32px] bg-[#EEEEEE] rounded-[4px] px-[16px] mt-[4px] text-[16px] font-inter text-black/70"
-              />
-            </div>
+            {!pickup && (
+              <>
+                {/* City */}
+                <div>
+                  <label className="text-[12px] font-inter font-medium text-black">
+                    City
+                  </label>
+                  <input
+                    value="Abuja"
+                    disabled
+                    className="w-full h-[32px] bg-[#EEEEEE] rounded-[4px] px-[16px] mt-[4px] text-[16px] font-inter text-black/70"
+                  />
+                </div>
 
-            {/* Street */}
-            <div>
-              <label className="text-[12px] font-inter font-medium text-black">
-                Street address / landmark
-              </label>
-              <input
-                value={street}
-                onChange={(e) => { setStreet(e.target.value); clearError("street"); }}
-                placeholder="Enter street address or landmark"
-                type="text"
-                autoComplete="street-address"
-                className={`w-full h-[32px] border border-black/30 rounded-[4px] px-[16px] mt-[4px] text-[16px] font-inter text-black/70 outline-none ${inputRing("street")}`}
-              />
-              <FieldError message={errors.street} />
-            </div>
+                {/* Street */}
+                <div>
+                  <label className="text-[12px] font-inter font-medium text-black">
+                    Street address / landmark
+                  </label>
+                  <input
+                    value={street}
+                    onChange={(e) => { setStreet(e.target.value); clearError("street"); }}
+                    placeholder="Enter street address or landmark"
+                    type="text"
+                    autoComplete="street-address"
+                    className={`w-full h-[32px] border border-black/30 rounded-[4px] px-[16px] mt-[4px] text-[16px] font-inter text-black/70 outline-none ${inputRing("street")}`}
+                  />
+                  <FieldError message={errors.street} />
+                </div>
 
-            {/* District Dropdown */}
-            <div>
-              <label className="text-[12px] font-inter font-medium text-black">
-                Your area
-              </label>
-              <div
-                onClick={() => setOpenDistrictModal(true)}
-                className={`w-full h-[32px] border rounded-[4px] px-[16px] mt-[4px] flex justify-between items-center cursor-pointer ${errors.district ? "border-red-400" : "border-black/30"}`}
-              >
-                <span className={`text-[12px] font-inter ${district ? "text-black" : "text-black/50"}`}>
-                  {district || "Select your area"}
-                </span>
-                <ChevronDown size={16} className="text-black/50" />
-              </div>
-              <FieldError message={errors.district} />
-            </div>
+                {/* District Dropdown */}
+                <div>
+                  <label className="text-[12px] font-inter font-medium text-black">
+                    Your area
+                  </label>
+                  <div
+                    onClick={() => setOpenDistrictModal(true)}
+                    className={`w-full h-[32px] border rounded-[4px] px-[16px] mt-[4px] flex justify-between items-center cursor-pointer ${errors.district ? "border-red-400" : "border-black/30"}`}
+                  >
+                    <span className={`text-[12px] font-inter ${district ? "text-black" : "text-black/50"}`}>
+                      {district || "Select your area"}
+                    </span>
+                    <ChevronDown size={16} className="text-black/50" />
+                  </div>
+                  <FieldError message={errors.district} />
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -246,12 +260,14 @@ export default function AddNewAddress({ onClose, onSaveSuccess }) {
         </button>
 
         {/* District Modal */}
-        <AreaPickerSheet
-          open={openDistrictModal}
-          selected={district}
-          onSelect={(label) => { setDistrict(label); clearError("district") }}
-          onClose={() => setOpenDistrictModal(false)}
-        />
+        {!pickup && (
+          <AreaPickerSheet
+            open={openDistrictModal}
+            selected={district}
+            onSelect={(label) => { setDistrict(label); clearError("district") }}
+            onClose={() => setOpenDistrictModal(false)}
+          />
+        )}
       </motion.div>
     </AnimatePresence>
   );
